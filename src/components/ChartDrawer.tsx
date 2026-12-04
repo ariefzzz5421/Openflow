@@ -82,9 +82,12 @@ function toCloseLine(candles: HlCandle[]) {
 interface ChartDrawerProps {
   row: AssetRow | null;
   oiData: { time: number; value: number }[];
+  /** All markets, for the calculator's token picker. */
+  rows: AssetRow[];
+  onSelectCoin: (coin: string) => void;
 }
 
-export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
+export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDrawerProps) {
   const coin = row?.coin ?? "BTC";
   const displayName = row?.displayName ?? coin;
   const [interval, setInterval] = useState<CandleInterval>("15m");
@@ -400,7 +403,7 @@ export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
 
       <div className="mx-4 border-t border-[#27272a]" />
 
-      <RiskCalculator coin={displayName} markPx={row?.markPx ?? 0} />
+      <RiskCalculator rows={rows} coin={coin} onSelectCoin={onSelectCoin} />
 
       <div className="mx-4 border-t border-[#27272a]" />
 

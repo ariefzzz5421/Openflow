@@ -151,7 +151,7 @@ export default function HomePage() {
           aria-label="Coin terminal"
           className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#27272a] bg-[#18181b] lg:min-h-0 lg:flex-[3]"
         >
-          <ChartDrawer row={selectedRow} oiData={oiData} />
+          <ChartDrawer row={selectedRow} oiData={oiData} rows={screener.rows} onSelectCoin={setSelected} />
         </aside>
       </main>
     </div>
