@@ -86,6 +86,7 @@ interface ChartDrawerProps {
 
 export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
   const coin = row?.coin ?? "BTC";
+  const displayName = row?.displayName ?? coin;
   const [interval, setInterval] = useState<CandleInterval>("15m");
   const [chartType, setChartType] = useState<ChartType>("candles");
   const [book, setBook] = useState<HlL2Book | null>(null);
@@ -316,10 +317,12 @@ export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
           <h2 className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-zinc-50">
             <CoinIcon coin={coin} size={28} />
             <span className="truncate">
-              {coin}
+              {displayName}
               <span className="ml-2 inline-flex translate-y-[-2px] items-center gap-1 rounded-full border border-[#27272a] bg-[#09090b] px-2 py-0.5 align-middle font-mono text-[9px] font-semibold tracking-wider text-zinc-400">
                 <HypeMark size={11} />
-                HYPERLIQUID PERP
+                {row?.dex
+                  ? `${row.dex.toUpperCase()} · HIP-3 · ${row.assetClass.toUpperCase()}`
+                  : "HYPERLIQUID PERP"}
               </span>
               <span className="ml-2 align-middle font-mono text-[11px] font-medium tabular-nums text-zinc-500">
                 {row ? `${row.maxLeverage}x max` : ""}
@@ -397,7 +400,7 @@ export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
 
       <div className="mx-4 border-t border-[#27272a]" />
 
-      <RiskCalculator coin={coin} markPx={row?.markPx ?? 0} />
+      <RiskCalculator coin={displayName} markPx={row?.markPx ?? 0} />
 
       <div className="mx-4 border-t border-[#27272a]" />
 
@@ -417,7 +420,7 @@ export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
         <div className="mt-3 font-mono text-xs tabular-nums">
           <div className="flex justify-between pb-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
             <span className="w-20">Price</span>
-            <span className="w-20 text-right">Size ({coin})</span>
+            <span className="w-20 text-right">Size ({displayName})</span>
             <span className="w-24 text-right">Value (USD)</span>
           </div>
           {[...asks].reverse().map((lvl, i) => (

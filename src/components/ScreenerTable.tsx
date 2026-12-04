@@ -1,19 +1,40 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from "lucide-react";
 import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import {
   fmtPct,
   fmtPrice,
   fmtUsd,
+  type AssetClass,
   type AssetRow,
   type Signal,
 } from "@/lib/hyperliquid";
 
 type SignalFilter = "ALL" | "IGNITION" | "CROWDED" | "CAPITULATION";
+type ClassFilter = "ALL" | AssetClass;
+
+const CLASS_FILTERS: { key: ClassFilter; label: string }[] = [
+  { key: "ALL", label: "All Markets" },
+  { key: "Crypto", label: "Crypto" },
+  { key: "Stocks", label: "Stocks" },
+  { key: "Commodity", label: "Commodities" },
+  { key: "Index", label: "Indices" },
+  { key: "FX", label: "FX" },
+  { key: "Pre-IPO", label: "Pre-IPO" },
+];
+
+const CLASS_CHIP_STYLES: Record<Exclude<AssetClass, "Crypto">, string> = {
+  Stocks: "bg-sky-400/10 text-sky-300 ring-sky-400/30",
+  Commodity: "bg-amber-400/10 text-amber-300 ring-amber-400/30",
+  Index: "bg-violet-400/10 text-violet-300 ring-violet-400/30",
+  FX: "bg-teal-400/10 text-teal-300 ring-teal-400/30",
+  "Pre-IPO": "bg-fuchsia-400/10 text-fuchsia-300 ring-fuchsia-400/30",
+};
+
 type SortKey =
-  | "coin"
+  | "displayName"
   | "markPx"
   | "priceChange24h"
   | "oiUsd"
@@ -67,6 +88,7 @@ export default function ScreenerTable({
   onSelect,
 }: ScreenerTableProps) {
   const [filter, setFilter] = useState<SignalFilter>("ALL");
+  const [classFilter, setClassFilter] = useState<ClassFilter>("ALL");
   const [hideIlliquid, setHideIlliquid] = useState(true);
   const [sortKey, setSortKey] = useState<SortKey>("oiUsd");
   const [sortDir, setSortDir] = useState<1 | -1>(-1);
@@ -76,7 +98,8 @@ export default function ScreenerTable({
     const filtered = rows.filter((r) => {
       if (hideIlliquid && r.signal === "ILLIQUID") return false;
       if (filter !== "ALL" && r.signal !== filter) return false;
-      if (q && !r.coin.includes(q)) return false;
+      if (classFilter !== "ALL" && r.assetClass !== classFilter) return false;
+      if (q && !r.displayName.includes(q) && !r.coin.includes(q)) return false;
       return true;
     });
     const sorted = [...filtered].sort((a, b) => {
@@ -90,14 +113,14 @@ export default function ScreenerTable({
       return (an - bn) * sortDir;
     });
     return sorted;
-  }, [rows, query, filter, hideIlliquid, sortKey, sortDir]);
+  }, [rows, query, filter, classFilter, hideIlliquid, sortKey, sortDir]);
 
   const toggleSort = (key: SortKey) => {
     if (key === sortKey) {
       setSortDir((d) => (d === 1 ? -1 : 1));
     } else {
       setSortKey(key);
-      setSortDir(key === "coin" ? 1 : -1);
+      setSortDir(key === "displayName" ? 1 : -1);
     }
   };
 
@@ -174,7 +197,25 @@ export default function ScreenerTable({
             </button>
           );
         })}
-        <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-400">
+        <label className="relative ml-auto shrink-0">
+          <span className="sr-only">Asset class</span>
+          <select
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value as ClassFilter)}
+            className="appearance-none rounded-full border border-white/10 bg-white/[0.03] py-1.5 pl-3 pr-8 text-xs font-semibold text-zinc-300 outline-none transition-colors focus:border-emerald-400/50"
+          >
+            {CLASS_FILTERS.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500"
+            aria-hidden="true"
+          />
+        </label>
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-400">
           Hide Illiquid (&lt;$10M OI)
           <button
             type="button"
@@ -199,7 +240,7 @@ export default function ScreenerTable({
         <table className="w-full border-collapse text-[13px]">
           <thead className="sticky top-0 z-10 bg-[#18181b]">
             <tr className="border-y border-[#27272a] text-[11px]">
-              {th("Asset", "coin", "left")}
+              {th("Asset", "displayName", "left")}
               {th("Price", "markPx")}
               {th("24h %", "priceChange24h")}
               {th("Open Interest", "oiUsd")}
@@ -234,11 +275,19 @@ export default function ScreenerTable({
                       </span>
                       <span className="inline-flex items-baseline gap-1.5">
                         <span className="font-sans text-[13px] font-bold tracking-tight text-zinc-50">
-                          {r.coin}
+                          {r.displayName}
                         </span>
                         <span className="text-[10px] font-medium text-zinc-500">
                           {r.maxLeverage}x
                         </span>
+                        {r.assetClass !== "Crypto" && (
+                          <span
+                            className={`translate-y-[-1px] rounded-full px-1.5 py-px font-mono text-[8.5px] font-bold uppercase tracking-wider ring-1 ${CLASS_CHIP_STYLES[r.assetClass as Exclude<AssetClass, "Crypto">]}`}
+                          >
+                            {r.assetClass}
+                            {r.dex ? ` · ${r.dex}` : ""}
+                          </span>
+                        )}
                       </span>
                     </span>
                   </td>
