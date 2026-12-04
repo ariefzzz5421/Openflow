@@ -8,6 +8,7 @@ import ScreenerTable from "@/components/ScreenerTable";
 import { HypeMark } from "@/components/CoinIcon";
 import ChartDrawer from "@/components/ChartDrawer";
 import IntegrationsBar from "@/components/IntegrationsBar";
+import SectorTape from "@/components/SectorTape";
 
 function Logo() {
   return (
@@ -131,6 +132,8 @@ export default function HomePage() {
           </kbd>
         </div>
       </header>
+
+      <SectorTape rows={screener.rows} onSelectCoin={setSelected} />
 
       <IntegrationsBar />
 
