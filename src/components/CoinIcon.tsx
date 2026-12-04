@@ -11,6 +11,27 @@ export function coinIconUrl(coin: string): string {
   return `https://app.hyperliquid.xyz/coins/${encodeURIComponent(coin)}.svg`;
 }
 
+/**
+ * Small official HYPE logo used as the Hyperliquid venue mark — overlaid on
+ * coin icons in the screener so every listed market reads as a Hyperliquid
+ * perp at a glance.
+ */
+export function HypeMark({ size = 12 }: { size?: number }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={coinIconUrl("HYPE")}
+      alt="Hyperliquid"
+      title="Hyperliquid perp"
+      width={size}
+      height={size}
+      loading="lazy"
+      className="rounded-full bg-[#0b0e0d] ring-2 ring-[#18181b]"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
 function hueFromCoin(coin: string): number {
   let hash = 0;
   for (let i = 0; i < coin.length; i++) {

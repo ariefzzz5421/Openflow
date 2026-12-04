@@ -14,6 +14,8 @@ export interface HlAssetMeta {
   name: string;
   szDecimals: number;
   maxLeverage: number;
+  /** Delisted markets stay in the API universe but are not tradeable. */
+  isDelisted?: boolean;
 }
 
 export interface HlAssetCtx {
@@ -142,7 +144,9 @@ export async function fetchSnapshot(): Promise<
   const [meta, ctxs] = await postInfo<[{ universe: HlAssetMeta[] }, HlAssetCtx[]]>({
     type: "metaAndAssetCtxs",
   });
-  return meta.universe.map((m, i) => ({ meta: m, ctx: ctxs[i] }));
+  return meta.universe
+    .map((m, i) => ({ meta: m, ctx: ctxs[i] }))
+    .filter((pair) => !pair.meta.isDelisted);
 }
 
 /** Parse one snapshot entry into a screener row (deltas filled in later). */
