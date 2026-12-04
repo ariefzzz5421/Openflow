@@ -5,6 +5,7 @@ import { Search } from "lucide-react";
 import { useHyperliquidScreener } from "@/hooks/useHyperliquidScreener";
 import { fmtUsd } from "@/lib/hyperliquid";
 import ScreenerTable from "@/components/ScreenerTable";
+import { HypeMark } from "@/components/CoinIcon";
 import ChartDrawer from "@/components/ChartDrawer";
 
 function Logo() {
@@ -91,6 +92,10 @@ export default function HomePage() {
               })}
             </span>
           )}
+        </span>
+        <span className="hidden items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-zinc-400 sm:inline-flex">
+          <HypeMark size={16} />
+          HYPERLIQUID PERPS
         </span>
         <div className="hidden items-center gap-5 font-mono text-xs tabular-nums md:flex">
           <span className="text-zinc-500">

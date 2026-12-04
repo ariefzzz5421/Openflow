@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import CoinIcon from "@/components/CoinIcon";
+import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import {
   fmtPct,
   fmtPrice,
@@ -226,7 +226,12 @@ export default function ScreenerTable({
                 >
                   <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-2">
-                      <CoinIcon coin={r.coin} size={22} />
+                      <span className="relative shrink-0">
+                        <CoinIcon coin={r.coin} size={22} />
+                        <span className="absolute -bottom-1 -right-1">
+                          <HypeMark size={12} />
+                        </span>
+                      </span>
                       <span className="inline-flex items-baseline gap-1.5">
                         <span className="font-sans text-[13px] font-bold tracking-tight text-zinc-50">
                           {r.coin}

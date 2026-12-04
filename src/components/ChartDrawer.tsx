@@ -12,7 +12,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { BookOpen, ChevronDown } from "lucide-react";
-import CoinIcon from "@/components/CoinIcon";
+import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import {
   CANDLE_INTERVALS,
   fetchCandles,
@@ -201,6 +201,10 @@ export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
             <CoinIcon coin={coin} size={28} />
             <span className="truncate">
               {coin}
+              <span className="ml-2 inline-flex translate-y-[-2px] items-center gap-1 rounded-full border border-[#27272a] bg-[#09090b] px-2 py-0.5 align-middle font-mono text-[9px] font-semibold tracking-wider text-zinc-400">
+                <HypeMark size={11} />
+                HYPERLIQUID PERP
+              </span>
               <span className="ml-2 align-middle font-mono text-[11px] font-medium tabular-nums text-zinc-500">
                 {row ? `${row.maxLeverage}x max` : ""}
               </span>
