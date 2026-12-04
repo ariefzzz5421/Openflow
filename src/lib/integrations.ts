@@ -14,7 +14,7 @@ export interface Integration {
   /** Builder fee (or fee note) charged on top of Hyperliquid's own fee. */
   feeLabel: string;
   url: string;
-  /** Official brand icon served from the project's own domain. */
+  /** Official brand logo asset, taken from the project's own site (Rabby: its official GitHub org avatar — rabby.io ships no static icon). */
   iconUrl: string;
   /** Domain used for the favicon fallback. */
   domain: string;
@@ -34,8 +34,7 @@ export const INTEGRATIONS: Integration[] = [
     kind: "Wallet",
     feeLabel: "+0.05% builder fee",
     url: "https://phantom.com",
-    iconUrl:
-      "https://www.google.com/s2/favicons?domain=phantom.com&sz=128",
+    iconUrl: "https://phantom.com/_web_platform_assets/favicon.svg",
     domain: "phantom.com",
   },
   {
@@ -43,7 +42,7 @@ export const INTEGRATIONS: Integration[] = [
     kind: "Wallet",
     feeLabel: "+0.1% builder fee",
     url: "https://metamask.io",
-    iconUrl: "https://metamask.com/favicon.ico",
+    iconUrl: "https://metamask.com/favicons/default/favicon.svg",
     domain: "metamask.io",
   },
   {
@@ -51,7 +50,7 @@ export const INTEGRATIONS: Integration[] = [
     kind: "Wallet",
     feeLabel: "+0.04% builder fee",
     url: "https://rabby.io",
-    iconUrl: "https://www.google.com/s2/favicons?domain=rabby.io&sz=128",
+    iconUrl: "https://github.com/RabbyHub.png?size=96",
     domain: "rabby.io",
   },
   {
@@ -59,7 +58,7 @@ export const INTEGRATIONS: Integration[] = [
     kind: "Wallet",
     feeLabel: "+0.04% builder fee",
     url: "https://zerion.io",
-    iconUrl: "https://zerion.io/favicon.ico",
+    iconUrl: "https://zerion.io/favicon-mark.png",
     domain: "zerion.io",
   },
   {
@@ -67,7 +66,7 @@ export const INTEGRATIONS: Integration[] = [
     kind: "Trading app",
     feeLabel: "Up to +0.05% builder fee",
     url: "https://fomo.family",
-    iconUrl: "https://fomo.family/apple-touch-icon.png",
+    iconUrl: "https://fomo.family/favicon.svg",
     domain: "fomo.family",
   },
   {
@@ -75,7 +74,7 @@ export const INTEGRATIONS: Integration[] = [
     kind: "Trading app",
     feeLabel: "+0.025% builder fee",
     url: "https://based.one",
-    iconUrl: "https://based.one/apple-touch-icon.png",
+    iconUrl: "https://based.one/favicon.ico",
     domain: "based.one",
   },
   {
@@ -83,7 +82,7 @@ export const INTEGRATIONS: Integration[] = [
     kind: "Wallet",
     feeLabel: "0.06–0.09% all-in perps fee",
     url: "https://web3.bitget.com",
-    iconUrl: "https://web3.bitget.com/apple-touch-icon.png",
+    iconUrl: "https://web3.bitget.com/favicon-48x48.png",
     domain: "web3.bitget.com",
   },
   {
@@ -91,7 +90,7 @@ export const INTEGRATIONS: Integration[] = [
     kind: "Wallet",
     feeLabel: "+0.1% builder fee",
     url: "https://trustwallet.com",
-    iconUrl: "https://trustwallet.com/favicon.ico",
+    iconUrl: "https://trustwallet.com/icon.svg",
     domain: "trustwallet.com",
   },
 ];
