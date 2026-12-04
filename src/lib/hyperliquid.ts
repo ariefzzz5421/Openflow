@@ -1,0 +1,237 @@
+/**
+ * Hyperliquid Public API client (POST https://api.hyperliquid.xyz/info,
+ * no API key). Typed snapshot parsing, USD open-interest conversion,
+ * derived momentum metrics, and the signal classification engine.
+ */
+
+const INFO_URL = "https://api.hyperliquid.xyz/info";
+
+/* ------------------------------------------------------------------ */
+/* Raw API shapes                                                      */
+/* ------------------------------------------------------------------ */
+
+export interface HlAssetMeta {
+  name: string;
+  szDecimals: number;
+  maxLeverage: number;
+}
+
+export interface HlAssetCtx {
+  funding: string;
+  openInterest: string;
+  prevDayPx: string;
+  dayNtlVlm: string;
+  dayBaseVlm: string;
+  markPx: string;
+  midPx: string | null;
+  oraclePx: string;
+  premium: string | null;
+  impactPxs: [string, string] | null;
+}
+
+export interface HlCandle {
+  t: number;
+  T: number;
+  s: string;
+  i: string;
+  o: string;
+  c: string;
+  h: string;
+  l: string;
+  v: string;
+  n: number;
+}
+
+export interface HlBookLevel {
+  px: string;
+  sz: string;
+  n: number;
+}
+
+export interface HlL2Book {
+  coin: string;
+  time: number;
+  levels: [HlBookLevel[], HlBookLevel[]];
+}
+
+/* ------------------------------------------------------------------ */
+/* Derived screener row                                                */
+/* ------------------------------------------------------------------ */
+
+export type Signal = "IGNITION" | "CROWDED" | "CAPITULATION" | "ILLIQUID" | null;
+
+export interface AssetRow {
+  coin: string;
+  maxLeverage: number;
+  szDecimals: number;
+  markPx: number;
+  prevDayPx: number;
+  /** Single-sided USD open interest: (OI base units * markPx) / 2. */
+  oiUsd: number;
+  oiBase: number;
+  dayVolumeUsd: number;
+  priceChange24h: number;
+  /** oiUsd / dayVolumeUsd, in percent. */
+  oiVolRatio: number;
+  /** Hourly funding rate, in percent. */
+  fundingPct: number;
+  /** OI % change vs the tracked snapshot ~5m / 15m / 1h ago (null until history exists). */
+  oiChange5m: number | null;
+  oiChange15m: number | null;
+  oiChange1h: number | null;
+  signal: Signal;
+}
+
+export const ILLIQUID_OI_THRESHOLD = 10_000_000;
+
+/**
+ * Signal classification. Priority: ILLIQUID > CROWDED > IGNITION >
+ * CAPITULATION — squeeze risk outranks ignition when both match
+ * (oiChange1h >= 12% also satisfies the ignition leg).
+ */
+export function classifySignal(row: {
+  oiUsd: number;
+  oiChange1h: number | null;
+  priceChange24h: number;
+  fundingPct: number;
+}): Signal {
+  if (row.oiUsd < ILLIQUID_OI_THRESHOLD) return "ILLIQUID";
+  const oi1h = row.oiChange1h;
+  if ((oi1h !== null && oi1h >= 12) || Math.abs(row.fundingPct) >= 0.05) {
+    return "CROWDED";
+  }
+  if (
+    oi1h !== null &&
+    oi1h >= 5 &&
+    row.priceChange24h > 0 &&
+    Math.abs(row.fundingPct) < 0.03
+  ) {
+    return "IGNITION";
+  }
+  if (row.priceChange24h <= -8 && oi1h !== null && oi1h <= -5) {
+    return "CAPITULATION";
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* API calls                                                           */
+/* ------------------------------------------------------------------ */
+
+async function postInfo<T>(body: unknown, timeoutMs = 10_000): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(INFO_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`Hyperliquid info ${res.status}`);
+    return (await res.json()) as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Full perpetuals market snapshot: universe metadata + live contexts. */
+export async function fetchSnapshot(): Promise<
+  { meta: HlAssetMeta; ctx: HlAssetCtx }[]
+> {
+  const [meta, ctxs] = await postInfo<[{ universe: HlAssetMeta[] }, HlAssetCtx[]]>({
+    type: "metaAndAssetCtxs",
+  });
+  return meta.universe.map((m, i) => ({ meta: m, ctx: ctxs[i] }));
+}
+
+/** Parse one snapshot entry into a screener row (deltas filled in later). */
+export function toAssetRow(meta: HlAssetMeta, ctx: HlAssetCtx): AssetRow {
+  const markPx = parseFloat(ctx.markPx);
+  const prevDayPx = parseFloat(ctx.prevDayPx);
+  const oiBase = parseFloat(ctx.openInterest);
+  const oiUsd = (oiBase * markPx) / 2;
+  const dayVolumeUsd = parseFloat(ctx.dayNtlVlm);
+  const row: AssetRow = {
+    coin: meta.name,
+    maxLeverage: meta.maxLeverage,
+    szDecimals: meta.szDecimals,
+    markPx,
+    prevDayPx,
+    oiUsd,
+    oiBase,
+    dayVolumeUsd,
+    priceChange24h: prevDayPx > 0 ? ((markPx - prevDayPx) / prevDayPx) * 100 : 0,
+    oiVolRatio: dayVolumeUsd > 0 ? (oiUsd / dayVolumeUsd) * 100 : 0,
+    fundingPct: parseFloat(ctx.funding) * 100,
+    oiChange5m: null,
+    oiChange15m: null,
+    oiChange1h: null,
+    signal: null,
+  };
+  row.signal = classifySignal(row);
+  return row;
+}
+
+export type CandleInterval = "15m" | "1h";
+
+const INTERVAL_MS: Record<CandleInterval, number> = {
+  "15m": 15 * 60_000,
+  "1h": 60 * 60_000,
+};
+
+/** Recent candles for charting (default: last 200 bars). */
+export async function fetchCandles(
+  coin: string,
+  interval: CandleInterval,
+  bars = 200,
+): Promise<HlCandle[]> {
+  const endTime = Date.now();
+  const startTime = endTime - INTERVAL_MS[interval] * bars;
+  return postInfo<HlCandle[]>({
+    type: "candleSnapshot",
+    req: { coin, interval, startTime, endTime },
+  });
+}
+
+/** Top-of-book depth (levels[0] = bids desc, levels[1] = asks asc). */
+export async function fetchL2Book(coin: string): Promise<HlL2Book> {
+  return postInfo<HlL2Book>({ type: "l2Book", coin });
+}
+
+/* ------------------------------------------------------------------ */
+/* Formatting (tabular mono display)                                   */
+/* ------------------------------------------------------------------ */
+
+export function fmtUsd(value: number, digits = 2): string {
+  if (!Number.isFinite(value)) return "—";
+  const abs = Math.abs(value);
+  if (abs >= 1e9) return `$${(value / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `$${(value / 1e6).toFixed(2)}M`;
+  if (abs >= 1e3) return `$${(value / 1e3).toFixed(1)}K`;
+  return `$${value.toFixed(digits)}`;
+}
+
+export function fmtUsdFull(value: number): string {
+  if (!Number.isFinite(value)) return "—";
+  return `$${value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export function fmtPrice(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return "—";
+  const abs = Math.abs(value);
+  const digits = abs >= 1000 ? 2 : abs >= 1 ? 3 : abs >= 0.01 ? 5 : 7;
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
+export function fmtPct(value: number | null, digits = 2): string {
+  if (value === null || !Number.isFinite(value)) return "—";
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(digits)}%`;
+}
