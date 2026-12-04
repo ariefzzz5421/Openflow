@@ -1,0 +1,294 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  createChart,
+  CandlestickSeries,
+  LineSeries,
+  type IChartApi,
+  type IRange,
+  type ISeriesApi,
+  type Time,
+  type UTCTimestamp,
+} from "lightweight-charts";
+import { BookOpen } from "lucide-react";
+import {
+  fetchCandles,
+  fetchL2Book,
+  fmtPct,
+  fmtPrice,
+  fmtUsd,
+  type AssetRow,
+  type CandleInterval,
+  type HlL2Book,
+} from "@/lib/hyperliquid";
+import RiskCalculator from "@/components/RiskCalculator";
+
+const CHART_THEME = {
+  layout: {
+    background: { color: "transparent" },
+    textColor: "#a1a1aa",
+    fontFamily: "var(--font-jetbrains-mono), monospace",
+    fontSize: 10,
+  },
+  grid: {
+    vertLines: { color: "rgba(255,255,255,0.04)" },
+    horzLines: { color: "rgba(255,255,255,0.04)" },
+  },
+  timeScale: { borderColor: "#27272a", timeVisible: true },
+  rightPriceScale: { borderColor: "#27272a" },
+} as const;
+
+interface ChartDrawerProps {
+  row: AssetRow | null;
+  oiData: { time: number; value: number }[];
+}
+
+export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
+  const coin = row?.coin ?? "BTC";
+  const [interval, setInterval] = useState<CandleInterval>("15m");
+  const [book, setBook] = useState<HlL2Book | null>(null);
+  const priceContainerRef = useRef<HTMLDivElement | null>(null);
+  const oiContainerRef = useRef<HTMLDivElement | null>(null);
+  const priceChartRef = useRef<IChartApi | null>(null);
+  const oiChartRef = useRef<IChartApi | null>(null);
+  const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const oiSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+
+  /* Create both charts once. */
+  useEffect(() => {
+    if (!priceContainerRef.current || !oiContainerRef.current) return;
+    const priceChart = createChart(priceContainerRef.current, {
+      ...CHART_THEME,
+      height: 264,
+      autoSize: true,
+    });
+    const candleSeries = priceChart.addSeries(CandlestickSeries, {
+      upColor: "#22c55e",
+      downColor: "#ef4444",
+      borderVisible: false,
+      wickUpColor: "#22c55e",
+      wickDownColor: "#ef4444",
+    });
+    const oiChart = createChart(oiContainerRef.current, {
+      ...CHART_THEME,
+      height: 108,
+      autoSize: true,
+    });
+    const oiLine = oiChart.addSeries(LineSeries, {
+      color: "#38bdf8",
+      lineWidth: 2,
+      priceLineVisible: false,
+      lastValueVisible: true,
+    });
+    priceChartRef.current = priceChart;
+    oiChartRef.current = oiChart;
+    candleSeriesRef.current = candleSeries;
+    oiSeriesRef.current = oiLine;
+
+    /* Keep both panes on the same visible window. */
+    let syncing = false;
+    const makeSyncHandler =
+      (target: IChartApi) =>
+      (range: IRange<Time> | null) => {
+        if (syncing || !range) return;
+        syncing = true;
+        target.timeScale().setVisibleRange(range);
+        syncing = false;
+      };
+    const syncPriceToOi = makeSyncHandler(oiChart);
+    const syncOiToPrice = makeSyncHandler(priceChart);
+    priceChart.timeScale().subscribeVisibleTimeRangeChange(syncPriceToOi);
+    oiChart.timeScale().subscribeVisibleTimeRangeChange(syncOiToPrice);
+
+    return () => {
+      priceChart.timeScale().unsubscribeVisibleTimeRangeChange(syncPriceToOi);
+      oiChart.timeScale().unsubscribeVisibleTimeRangeChange(syncOiToPrice);
+      priceChart.remove();
+      oiChart.remove();
+      priceChartRef.current = null;
+      oiChartRef.current = null;
+    };
+  }, []);
+
+  /* Load candles for the selected coin/interval, refresh on the poll cadence. */
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const candles = await fetchCandles(coin, interval);
+        if (cancelled || !candleSeriesRef.current) return;
+        candleSeriesRef.current.setData(
+          candles.map((c) => ({
+            time: Math.floor(c.t / 1000) as UTCTimestamp,
+            open: parseFloat(c.o),
+            high: parseFloat(c.h),
+            low: parseFloat(c.l),
+            close: parseFloat(c.c),
+          })),
+        );
+        priceChartRef.current?.timeScale().scrollToRealTime();
+      } catch {
+        /* keep the previous candles on screen */
+      }
+    };
+    void load();
+    const id = window.setInterval(() => void load(), 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [coin, interval]);
+
+  /* Plot the tracked OI series. */
+  useEffect(() => {
+    if (!oiSeriesRef.current) return;
+    const seen = new Set<number>();
+    const data = oiData
+      .filter((p) => {
+        if (seen.has(p.time)) return false;
+        seen.add(p.time);
+        return true;
+      })
+      .sort((a, b) => a.time - b.time)
+      .map((p) => ({ time: p.time as UTCTimestamp, value: p.value }));
+    oiSeriesRef.current.setData(data);
+  }, [oiData]);
+
+  /* Poll the L2 book every 5s for the inspected coin. */
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const next = await fetchL2Book(coin);
+        if (!cancelled) setBook(next);
+      } catch {
+        /* keep the previous book */
+      }
+    };
+    setBook(null);
+    void load();
+    const id = window.setInterval(() => void load(), 5_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [coin]);
+
+  const { asks, bids, spreadPct } = useMemo(() => {
+    if (!book) return { asks: [], bids: [], spreadPct: null as number | null };
+    const [bidLevels, askLevels] = book.levels;
+    const topBids = bidLevels.slice(0, 5);
+    const topAsks = askLevels.slice(0, 5);
+    let spread: number | null = null;
+    if (topBids.length > 0 && topAsks.length > 0) {
+      const bestBid = parseFloat(topBids[0].px);
+      const bestAsk = parseFloat(topAsks[0].px);
+      const mid = (bestBid + bestAsk) / 2;
+      if (mid > 0) spread = ((bestAsk - bestBid) / mid) * 100;
+    }
+    return { asks: topAsks, bids: topBids, spreadPct: spread };
+  }, [book]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {/* Drawer header */}
+      <div className="flex items-center justify-between gap-3 px-4 pt-4">
+        <div className="min-w-0">
+          <h2 className="truncate font-display text-xl font-bold tracking-tight text-zinc-50">
+            {coin}
+            <span className="ml-2 align-middle font-mono text-[11px] font-medium tabular-nums text-zinc-500">
+              {row ? `${row.maxLeverage}x max` : ""}
+            </span>
+          </h2>
+          {row && (
+            <p className="mt-0.5 font-mono text-xs tabular-nums text-zinc-400">
+              <span className="text-zinc-100">{fmtPrice(row.markPx)}</span>{" "}
+              <span className={row.priceChange24h >= 0 ? "text-emerald-400" : "text-red-400"}>
+                {fmtPct(row.priceChange24h)} 24h
+              </span>
+              {" · "}OI {fmtUsd(row.oiUsd)}
+              {" · "}Funding {fmtPct(row.fundingPct, 4)}
+            </p>
+          )}
+        </div>
+        <div className="flex shrink-0 rounded-lg border border-[#27272a] p-0.5">
+          {(["15m", "1h"] as CandleInterval[]).map((iv) => (
+            <button
+              key={iv}
+              type="button"
+              onClick={() => setInterval(iv)}
+              aria-pressed={interval === iv}
+              className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                interval === iv
+                  ? "bg-zinc-100 text-zinc-900"
+                  : "text-zinc-400 hover:text-zinc-100"
+              }`}
+            >
+              {iv}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Dual-pane chart */}
+      <div className="px-2 pt-2">
+        <div ref={priceContainerRef} className="w-full" />
+        <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+          Open Interest (tracked, USD)
+        </p>
+        <div ref={oiContainerRef} className="w-full" />
+        {oiData.length < 2 && (
+          <p className="px-2 pb-1 font-mono text-[11px] tabular-nums text-zinc-600">
+            OI history accumulating — deltas appear as snapshots age (5m / 15m / 1h).
+          </p>
+        )}
+      </div>
+
+      <div className="mx-4 border-t border-[#27272a]" />
+
+      <RiskCalculator coin={coin} markPx={row?.markPx ?? 0} />
+
+      <div className="mx-4 border-t border-[#27272a]" />
+
+      {/* Mini L2 book */}
+      <section aria-label="Order book" className="p-4">
+        <h3 className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-300">
+          <span className="flex items-center gap-2">
+            <BookOpen className="h-4 w-4 text-sky-400" aria-hidden="true" />
+            Order Book
+          </span>
+          {spreadPct !== null && (
+            <span className="font-mono text-[11px] font-medium normal-case tabular-nums tracking-normal text-zinc-400">
+              Spread {spreadPct.toFixed(3)}%
+            </span>
+          )}
+        </h3>
+        <div className="mt-3 font-mono text-xs tabular-nums">
+          <div className="flex justify-between pb-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+            <span>Price</span>
+            <span>Size ({coin})</span>
+          </div>
+          {[...asks].reverse().map((lvl, i) => (
+            <div key={`a-${i}`} className="flex justify-between py-0.5">
+              <span className="text-red-400">{fmtPrice(parseFloat(lvl.px))}</span>
+              <span className="text-zinc-300">{parseFloat(lvl.sz).toLocaleString("en-US")}</span>
+            </div>
+          ))}
+          <div className="my-1.5 border-t border-dashed border-[#27272a]" />
+          {bids.map((lvl, i) => (
+            <div key={`b-${i}`} className="flex justify-between py-0.5">
+              <span className="text-emerald-400">{fmtPrice(parseFloat(lvl.px))}</span>
+              <span className="text-zinc-300">{parseFloat(lvl.sz).toLocaleString("en-US")}</span>
+            </div>
+          ))}
+          {asks.length === 0 && bids.length === 0 && (
+            <p className="py-3 text-center font-sans text-xs text-zinc-600">
+              Loading book…
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
