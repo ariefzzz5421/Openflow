@@ -353,10 +353,6 @@ export default function RiskCalculator({
     hasPos && hasExit && posQty !== null
       ? posQty * (exit - ent) * dirSign - (posFees ?? 0)
       : null;
-  const posLoss =
-    hasPos && hasSl && posQty !== null
-      ? -(posQty * Math.abs(ent - sl)) - (posFees ?? 0)
-      : null;
 
   /* ---- Shared liquidation estimate ---- */
   const liq = useMemo(() => {
@@ -400,54 +396,6 @@ export default function RiskCalculator({
         Position &amp; Risk Calculator
       </h3>
 
-      <div className="mt-3">
-        <TokenDropdown rows={rows} coin={coin} onSelectCoin={onSelectCoin} />
-      </div>
-
-      {/* Direction toggle */}
-      <div className="mt-2.5 grid grid-cols-2 gap-2" role="group" aria-label="Position direction">
-        <button
-          type="button"
-          onClick={() => setDirection("long")}
-          aria-pressed={direction === "long"}
-          className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-sans text-[13px] font-bold tracking-tight transition-colors ${
-            direction === "long"
-              ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
-              : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
-          }`}
-        >
-          <TrendingUp className="h-4 w-4" aria-hidden="true" />
-          Long
-        </button>
-        <button
-          type="button"
-          onClick={() => setDirection("short")}
-          aria-pressed={direction === "short"}
-          className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-sans text-[13px] font-bold tracking-tight transition-colors ${
-            direction === "short"
-              ? "border-red-400/40 bg-red-400/10 text-red-300"
-              : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
-          }`}
-        >
-          <TrendingDown className="h-4 w-4" aria-hidden="true" />
-          Short
-        </button>
-      </div>
-
-      <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-        <NumberField label="Entry Price" value={entry} onChange={setEntry} prefix="$" money />
-        <NumberField label="Stop Loss" value={stopLoss} onChange={setStopLoss} prefix="$" money />
-        <div className="col-span-2">
-          <NumberField
-            label="Exit Price (Take Profit)"
-            value={exitPrice}
-            onChange={setExitPrice}
-            prefix="$"
-            money
-          />
-        </div>
-      </div>
-
       {/* Tab switcher: 1 = Calculator, 2 = Position */}
       <div
         className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-[#27272a] bg-[#09090b] p-1"
@@ -484,20 +432,44 @@ export default function RiskCalculator({
         </button>
       </div>
 
-      {/* Tab-specific inputs, same column layout as the price fields */}
+
+      <div className="mt-3">
+        <TokenDropdown rows={rows} coin={coin} onSelectCoin={onSelectCoin} />
+      </div>
+
+      {/* Direction toggle */}
+      <div className="mt-2.5 grid grid-cols-2 gap-2" role="group" aria-label="Position direction">
+        <button
+          type="button"
+          onClick={() => setDirection("long")}
+          aria-pressed={direction === "long"}
+          className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-sans text-[13px] font-bold tracking-tight transition-colors ${
+            direction === "long"
+              ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
+              : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
+          }`}
+        >
+          <TrendingUp className="h-4 w-4" aria-hidden="true" />
+          Long
+        </button>
+        <button
+          type="button"
+          onClick={() => setDirection("short")}
+          aria-pressed={direction === "short"}
+          className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-sans text-[13px] font-bold tracking-tight transition-colors ${
+            direction === "short"
+              ? "border-red-400/40 bg-red-400/10 text-red-300"
+              : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
+          }`}
+        >
+          <TrendingDown className="h-4 w-4" aria-hidden="true" />
+          Short
+        </button>
+      </div>
+
       {tab === "calculator" ? (
         <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-          <NumberField
-            label="Balance (USD)"
-            value={balance}
-            onChange={setBalance}
-            prefix="$"
-            money
-          />
-          <NumberField label="Risk %" value={riskPct} onChange={setRiskPct} step="0.1" />
-        </div>
-      ) : (
-        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+          <NumberField label="Entry Price" value={entry} onChange={setEntry} prefix="$" money />
           <NumberField
             label="Size (USD)"
             value={sizeField}
@@ -508,16 +480,49 @@ export default function RiskCalculator({
             prefix="$"
             money
           />
+          <div className="col-span-2">
+            <NumberField
+              label="Exit Price (Take Profit)"
+              value={exitPrice}
+              onChange={setExitPrice}
+              prefix="$"
+              money
+            />
+          </div>
+          <div className="col-span-2">
+            <NumberField
+              label="Margin (USD)"
+              value={marginField}
+              onChange={(v) => {
+                anchorRef.current = "margin";
+                setMarginStr(v);
+              }}
+              prefix="$"
+              money
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+          <NumberField label="Entry Price" value={entry} onChange={setEntry} prefix="$" money />
+          <NumberField label="Stop Loss" value={stopLoss} onChange={setStopLoss} prefix="$" money />
+          <div className="col-span-2">
+            <NumberField
+              label="Exit Price (Take Profit)"
+              value={exitPrice}
+              onChange={setExitPrice}
+              prefix="$"
+              money
+            />
+          </div>
           <NumberField
-            label="Margin (USD)"
-            value={marginField}
-            onChange={(v) => {
-              anchorRef.current = "margin";
-              setMarginStr(v);
-            }}
+            label="Balance (USD)"
+            value={balance}
+            onChange={setBalance}
             prefix="$"
             money
           />
+          <NumberField label="Risk %" value={riskPct} onChange={setRiskPct} step="0.1" />
         </div>
       )}
 
@@ -575,6 +580,45 @@ export default function RiskCalculator({
 
       {/* Results — cards below, per active tab */}
       {tab === "calculator" ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <StatCell
+            icon={Coins}
+            label={`Qty ${displayName}`}
+            value={
+              posQty !== null
+                ? posQty.toLocaleString("en-US", { maximumFractionDigits: 5 })
+                : "—"
+            }
+          />
+          <StatCell
+            icon={Flame}
+            label="Liq. Price"
+            value={liq ? fmtPrice(liq.price) : "—"}
+            accent="text-orange-300"
+          />
+          <StatCell
+            icon={Target}
+            label="PnL @ Exit"
+            value={
+              posPnl !== null
+                ? `${posPnl >= 0 ? "+" : "−"}${fmtUsdFull(Math.abs(posPnl)).replace("-", "")}`
+                : "—"
+            }
+            accent={
+              posPnl === null
+                ? "text-zinc-100"
+                : posPnl >= 0
+                  ? "text-emerald-300"
+                  : "text-red-300"
+            }
+          />
+          <StatCell
+            icon={Coins}
+            label="Est. Fees"
+            value={posFees !== null ? fmtUsdFull(posFees) : "—"}
+          />
+        </div>
+      ) : (
         <div className="mt-3 grid grid-cols-2 gap-2">
           <StatCell
             icon={Scale}
@@ -635,60 +679,6 @@ export default function RiskCalculator({
               }
             />
           </div>
-        </div>
-      ) : (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <StatCell
-            icon={Coins}
-            label={`Qty ${displayName}`}
-            value={
-              posQty !== null
-                ? posQty.toLocaleString("en-US", { maximumFractionDigits: 5 })
-                : "—"
-            }
-          />
-          <StatCell
-            icon={PiggyBank}
-            label={`Margin @ ${lev}x`}
-            value={hasPos ? fmtUsdFull(posMargin) : "—"}
-          />
-          <StatCell
-            icon={Flame}
-            label="Liq. Price"
-            value={liq ? fmtPrice(liq.price) : "—"}
-            accent="text-orange-300"
-          />
-          <StatCell
-            icon={Coins}
-            label="Est. Fees"
-            value={posFees !== null ? fmtUsdFull(posFees) : "—"}
-          />
-          <StatCell
-            icon={Target}
-            label="PnL @ Exit"
-            value={
-              posPnl !== null
-                ? `${posPnl >= 0 ? "+" : "−"}${fmtUsdFull(Math.abs(posPnl)).replace("-", "")}`
-                : "—"
-            }
-            accent={
-              posPnl === null
-                ? "text-zinc-100"
-                : posPnl >= 0
-                  ? "text-emerald-300"
-                  : "text-red-300"
-            }
-          />
-          <StatCell
-            icon={ShieldAlert}
-            label="Loss @ SL"
-            value={
-              posLoss !== null
-                ? `−${fmtUsdFull(Math.abs(posLoss)).replace("-", "")}`
-                : "—"
-            }
-            accent={posLoss === null ? "text-zinc-100" : "text-red-300"}
-          />
         </div>
       )}
     </section>
