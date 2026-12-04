@@ -21,6 +21,7 @@ import {
   ChartColumn,
   ChartLine,
   ChevronDown,
+  Expand,
 } from "lucide-react";
 import {
   CANDLE_INTERVALS,
@@ -51,6 +52,20 @@ const CHART_THEME = {
   },
   timeScale: { borderColor: "#27272a", timeVisible: true },
   rightPriceScale: { borderColor: "#27272a" },
+  /* Full interactivity: drag / touch pan, wheel + pinch zoom. Vertical
+     touch drag still scrolls the page on phones. */
+  handleScroll: {
+    mouseWheel: true,
+    pressedMouseMove: true,
+    horzTouchDrag: true,
+    vertTouchDrag: false,
+  },
+  handleScale: {
+    mouseWheel: true,
+    pinch: true,
+    axisPressedMouseMove: true,
+  },
+  kineticScroll: { touch: true, mouse: false },
 } as const;
 
 type ChartType = "candles" | "bars" | "line" | "area";
@@ -102,6 +117,8 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
   const candlesRef = useRef<HlCandle[]>([]);
   /* Point counts actually plotted per pane — the range sync checks these. */
   const chartDataRef = useRef({ price: 0, oi: 0 });
+  /* Last coin|interval the view was parked on the live edge for. */
+  const viewKeyRef = useRef("");
   const chartTypeRef = useRef<ChartType>("candles");
 
   /* Build (or rebuild) the price series for the active chart type. */
@@ -154,7 +171,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
     });
     const oiChart = createChart(oiContainerRef.current, {
       ...CHART_THEME,
-      height: 108,
+      height: 168,
       autoSize: true,
     });
     const oiLine = oiChart.addSeries(LineSeries, {
@@ -173,31 +190,28 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
     oiSeriesRef.current = oiLine;
     priceSeriesRef.current = buildPriceSeries(priceChart, chartTypeRef.current);
 
-    /* Keep both panes on the same visible window. A chart with no data
-       yet has no time scale to set — setVisibleRange throws "Value is
-       null" there — so skip those syncs (and never let a sync throw). */
+    /* One-way sync only: the price pane is the master and the OI pane
+       follows it. (Letting the OI pane drive trapped the price chart in
+       the OI series' narrow clock window — its points land every 15s, so
+       its default view spans only minutes.) A chart with no data yet has
+       no time scale to set — setVisibleRange throws "Value is null"
+       there — so skip those syncs, and never let a sync throw. */
     let syncing = false;
-    const makeSyncHandler =
-      (target: IChartApi, targetKey: "price" | "oi") =>
-      (range: IRange<Time> | null) => {
-        if (syncing || !range) return;
-        if (chartDataRef.current[targetKey] < 1) return;
-        syncing = true;
-        try {
-          target.timeScale().setVisibleRange(range);
-        } catch {
-          /* target not ready for a range yet */
-        }
-        syncing = false;
-      };
-    const syncPriceToOi = makeSyncHandler(oiChart, "oi");
-    const syncOiToPrice = makeSyncHandler(priceChart, "price");
+    const syncPriceToOi = (range: IRange<Time> | null) => {
+      if (syncing || !range) return;
+      if (chartDataRef.current.oi < 1) return;
+      syncing = true;
+      try {
+        oiChart.timeScale().setVisibleRange(range);
+      } catch {
+        /* OI pane not ready for a range yet */
+      }
+      syncing = false;
+    };
     priceChart.timeScale().subscribeVisibleTimeRangeChange(syncPriceToOi);
-    oiChart.timeScale().subscribeVisibleTimeRangeChange(syncOiToPrice);
 
     return () => {
       priceChart.timeScale().unsubscribeVisibleTimeRangeChange(syncPriceToOi);
-      oiChart.timeScale().unsubscribeVisibleTimeRangeChange(syncOiToPrice);
       priceChart.remove();
       oiChart.remove();
       priceChartRef.current = null;
@@ -238,7 +252,13 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
             toOhlc(candles),
           );
         }
-        priceChartRef.current?.timeScale().scrollToRealTime();
+        /* Jump to the live edge only when the coin/interval changes —
+           routine 15s refreshes must not yank the user's pan/zoom back. */
+        const viewKey = `${coin}|${interval}`;
+        if (viewKeyRef.current !== viewKey) {
+          viewKeyRef.current = viewKey;
+          priceChartRef.current?.timeScale().scrollToRealTime();
+        }
       } catch {
         /* keep the previous candles on screen */
       }
@@ -338,9 +358,6 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
                   ? `${row.dex.toUpperCase()} · HIP-3 · ${row.assetClass.toUpperCase()}`
                   : "HYPERLIQUID PERP"}
               </span>
-              <span className="ml-2 align-middle font-mono text-[11px] font-medium tabular-nums text-zinc-500">
-                {row ? `${row.maxLeverage}x max` : ""}
-              </span>
             </span>
           </h2>
           {row && (
@@ -396,6 +413,15 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         <span className="ml-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-600">
           {chartType}
         </span>
+        <button
+          type="button"
+          onClick={() => priceChartRef.current?.timeScale().fitContent()}
+          aria-label="Reset chart view"
+          title="Reset view — fit all candles"
+          className="ml-auto rounded-lg border border-[#27272a] p-1.5 text-zinc-500 transition-colors hover:text-zinc-200"
+        >
+          <Expand className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
 
       {/* Dual-pane chart */}
