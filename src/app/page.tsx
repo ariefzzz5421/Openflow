@@ -7,6 +7,7 @@ import { fmtUsd } from "@/lib/hyperliquid";
 import ScreenerTable from "@/components/ScreenerTable";
 import { HypeMark } from "@/components/CoinIcon";
 import ChartDrawer from "@/components/ChartDrawer";
+import IntegrationsBar from "@/components/IntegrationsBar";
 
 function Logo() {
   return (
@@ -130,6 +131,8 @@ export default function HomePage() {
           </kbd>
         </div>
       </header>
+
+      <IntegrationsBar />
 
       {/* Main split view */}
       <main className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row">
