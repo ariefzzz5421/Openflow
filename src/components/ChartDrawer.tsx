@@ -11,8 +11,10 @@ import {
   type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { BookOpen } from "lucide-react";
+import { BookOpen, ChevronDown } from "lucide-react";
+import CoinIcon from "@/components/CoinIcon";
 import {
+  CANDLE_INTERVALS,
   fetchCandles,
   fetchL2Book,
   fmtPct,
@@ -195,10 +197,13 @@ export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
       {/* Drawer header */}
       <div className="flex items-center justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
-          <h2 className="truncate font-display text-xl font-bold tracking-tight text-zinc-50">
-            {coin}
-            <span className="ml-2 align-middle font-mono text-[11px] font-medium tabular-nums text-zinc-500">
-              {row ? `${row.maxLeverage}x max` : ""}
+          <h2 className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-zinc-50">
+            <CoinIcon coin={coin} size={28} />
+            <span className="truncate">
+              {coin}
+              <span className="ml-2 align-middle font-mono text-[11px] font-medium tabular-nums text-zinc-500">
+                {row ? `${row.maxLeverage}x max` : ""}
+              </span>
             </span>
           </h2>
           {row && (
@@ -212,23 +217,24 @@ export default function ChartDrawer({ row, oiData }: ChartDrawerProps) {
             </p>
           )}
         </div>
-        <div className="flex shrink-0 rounded-lg border border-[#27272a] p-0.5">
-          {(["15m", "1h"] as CandleInterval[]).map((iv) => (
-            <button
-              key={iv}
-              type="button"
-              onClick={() => setInterval(iv)}
-              aria-pressed={interval === iv}
-              className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
-                interval === iv
-                  ? "bg-zinc-100 text-zinc-900"
-                  : "text-zinc-400 hover:text-zinc-100"
-              }`}
-            >
-              {iv}
-            </button>
-          ))}
-        </div>
+        <label className="relative shrink-0">
+          <span className="sr-only">Chart timeframe</span>
+          <select
+            value={interval}
+            onChange={(e) => setInterval(e.target.value as CandleInterval)}
+            className="appearance-none rounded-lg border border-[#27272a] bg-[#09090b] py-1.5 pl-3 pr-8 font-mono text-[12px] font-semibold tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50"
+          >
+            {CANDLE_INTERVALS.map((iv) => (
+              <option key={iv} value={iv}>
+                {iv}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+            aria-hidden="true"
+          />
+        </label>
       </div>
 
       {/* Dual-pane chart */}
