@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-space-grotesk",
+});
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+});
+
+export const metadata: Metadata = {
+  title: "Openflow — Hyperliquid OI & Momentum Terminal",
+  description:
+    "Real-time perpetual futures open interest and momentum screener for Hyperliquid: OI deltas, funding, signals, charts, order book and position sizing.",
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" className="dark">
+      <body
+        className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} bg-[#09090b] font-sans text-zinc-100 antialiased`}
+      >
+        {children}
+      </body>
+    </html>
+  );
+}
