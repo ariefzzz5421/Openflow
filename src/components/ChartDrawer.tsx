@@ -100,6 +100,8 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
   const priceSeriesRef = useRef<ISeriesApi<SeriesType> | null>(null);
   const oiSeriesRef = useRef<ISeriesApi<"Line"> | null>(null);
   const candlesRef = useRef<HlCandle[]>([]);
+  /* Point counts actually plotted per pane — the range sync checks these. */
+  const chartDataRef = useRef({ price: 0, oi: 0 });
   const chartTypeRef = useRef<ChartType>("candles");
 
   /* Build (or rebuild) the price series for the active chart type. */
@@ -171,18 +173,25 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
     oiSeriesRef.current = oiLine;
     priceSeriesRef.current = buildPriceSeries(priceChart, chartTypeRef.current);
 
-    /* Keep both panes on the same visible window. */
+    /* Keep both panes on the same visible window. A chart with no data
+       yet has no time scale to set — setVisibleRange throws "Value is
+       null" there — so skip those syncs (and never let a sync throw). */
     let syncing = false;
     const makeSyncHandler =
-      (target: IChartApi) =>
+      (target: IChartApi, targetKey: "price" | "oi") =>
       (range: IRange<Time> | null) => {
         if (syncing || !range) return;
+        if (chartDataRef.current[targetKey] < 1) return;
         syncing = true;
-        target.timeScale().setVisibleRange(range);
+        try {
+          target.timeScale().setVisibleRange(range);
+        } catch {
+          /* target not ready for a range yet */
+        }
         syncing = false;
       };
-    const syncPriceToOi = makeSyncHandler(oiChart);
-    const syncOiToPrice = makeSyncHandler(priceChart);
+    const syncPriceToOi = makeSyncHandler(oiChart, "oi");
+    const syncOiToPrice = makeSyncHandler(priceChart, "price");
     priceChart.timeScale().subscribeVisibleTimeRangeChange(syncPriceToOi);
     oiChart.timeScale().subscribeVisibleTimeRangeChange(syncOiToPrice);
 
@@ -219,6 +228,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         const candles = await fetchCandles(coin, interval);
         if (cancelled || !priceSeriesRef.current) return;
         candlesRef.current = candles;
+        chartDataRef.current.price = candles.length;
         if (chartTypeRef.current === "line" || chartTypeRef.current === "area") {
           (priceSeriesRef.current as ISeriesApi<"Line">).setData(
             toCloseLine(candles),
@@ -253,6 +263,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
       })
       .sort((a, b) => a.time - b.time)
       .map((p) => ({ time: p.time as UTCTimestamp, value: p.value }));
+    chartDataRef.current.oi = data.length;
     oiSeriesRef.current.setData(data);
   }, [oiData]);
 
