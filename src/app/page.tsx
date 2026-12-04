@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useHyperliquidScreener } from "@/hooks/useHyperliquidScreener";
 import { fmtUsd } from "@/lib/hyperliquid";
 import ScreenerTable from "@/components/ScreenerTable";
 import { HypeMark } from "@/components/CoinIcon";
-import ChartDrawer from "@/components/ChartDrawer";
 import IntegrationsBar from "@/components/IntegrationsBar";
 import SectorTape from "@/components/SectorTape";
 
@@ -34,6 +34,11 @@ function Logo() {
 export default function HomePage() {
   const screener = useHyperliquidScreener();
   const [selected, setSelected] = useState("BTC");
+  const router = useRouter();
+  const goAsset = (coin: string) => {
+    setSelected(coin);
+    router.push(`/asset/${encodeURIComponent(coin)}`);
+  };
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement | null>(null);
 
@@ -52,18 +57,6 @@ export default function HomePage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  const selectedRow = useMemo(
-    () => screener.rows.find((r) => r.coin === selected) ?? null,
-    [screener.rows, selected],
-  );
-
-  const oiData = useMemo(
-    () => screener.oiSeries(selected),
-    // Recompute whenever a new poll lands.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [screener, selected, screener.lastSync],
-  );
 
   const pulseClass =
     screener.status === "live"
@@ -133,29 +126,23 @@ export default function HomePage() {
         </div>
       </header>
 
-      <SectorTape rows={screener.rows} onSelectCoin={setSelected} />
+      <SectorTape rows={screener.rows} onSelectCoin={goAsset} />
 
       <IntegrationsBar />
 
-      {/* Main split view */}
-      <main className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:flex-row">
+      {/* Screener — rows open the per-asset endpoint */}
+      <main className="flex min-h-0 flex-1 flex-col p-3">
         <section
           aria-label="Momentum and open interest screener"
-          className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[#27272a] bg-[#18181b] lg:min-h-0 lg:flex-[7]"
+          className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[#27272a] bg-[#18181b] lg:min-h-0"
         >
           <ScreenerTable
             rows={screener.rows}
             query={query}
             selected={selected}
-            onSelect={setSelected}
+            onSelect={goAsset}
           />
         </section>
-        <aside
-          aria-label="Coin terminal"
-          className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-[#27272a] bg-[#18181b] lg:min-h-0 lg:flex-[3]"
-        >
-          <ChartDrawer row={selectedRow} oiData={oiData} rows={screener.rows} onSelectCoin={setSelected} />
-        </aside>
       </main>
     </div>
   );
