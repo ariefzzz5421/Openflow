@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  EXTRA_DEXES,
   classifySignal,
   fetchSnapshot,
   toAssetRow,
   type AssetRow,
+  type HlAssetCtx,
+  type HlAssetMeta,
 } from "@/lib/hyperliquid";
 
 /**
@@ -95,12 +98,27 @@ export function useHyperliquidScreener(): ScreenerState {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     try {
-      const snapshot = await fetchSnapshot();
+      /* Main crypto dex + HIP-3 dexes (TradFi / commodities / pre-IPO).
+         A failing dex never blocks the others. */
+      const dexes = ["", ...EXTRA_DEXES];
+      const settled = await Promise.allSettled(
+        dexes.map((dex) => fetchSnapshot(dex)),
+      );
+      const snapshot: { meta: HlAssetMeta; ctx: HlAssetCtx; dex: string }[] =
+        [];
+      settled.forEach((result, i) => {
+        if (result.status === "fulfilled") {
+          for (const pair of result.value) {
+            snapshot.push({ ...pair, dex: dexes[i] });
+          }
+        }
+      });
+      if (snapshot.length === 0) throw new Error("all dex snapshots failed");
       const now = Date.now();
       const history = historyRef.current;
 
-      const nextRows = snapshot.map(({ meta, ctx }) => {
-        const row = toAssetRow(meta, ctx);
+      const nextRows = snapshot.map(({ meta, ctx, dex }) => {
+        const row = toAssetRow(meta, ctx, dex);
         const points = history[row.coin] ?? (history[row.coin] = []);
         points.push({ t: now, oi: row.oiUsd });
         const cutoff = now - HISTORY_RETENTION_MS;

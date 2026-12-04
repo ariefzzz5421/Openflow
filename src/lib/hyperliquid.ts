@@ -62,8 +62,22 @@ export interface HlL2Book {
 
 export type Signal = "IGNITION" | "CROWDED" | "CAPITULATION" | "ILLIQUID" | null;
 
+export type AssetClass =
+  | "Crypto"
+  | "Stocks"
+  | "Commodity"
+  | "Index"
+  | "FX"
+  | "Pre-IPO";
+
 export interface AssetRow {
+  /** Full API market id — "BTC" on the main dex, "xyz:GOLD" on HIP-3 dexes. */
   coin: string;
+  /** Ticker shown in the UI — the part after the dex prefix. */
+  displayName: string;
+  /** Builder dex the market lives on: "" (main), "xyz", "io", … */
+  dex: string;
+  assetClass: AssetClass;
   maxLeverage: number;
   szDecimals: number;
   markPx: number;
@@ -137,27 +151,72 @@ async function postInfo<T>(body: unknown, timeoutMs = 10_000): Promise<T> {
   }
 }
 
-/** Full perpetuals market snapshot: universe metadata + live contexts. */
-export async function fetchSnapshot(): Promise<
-  { meta: HlAssetMeta; ctx: HlAssetCtx }[]
-> {
-  const [meta, ctxs] = await postInfo<[{ universe: HlAssetMeta[] }, HlAssetCtx[]]>({
-    type: "metaAndAssetCtxs",
-  });
+/**
+ * HIP-3 builder dexes included alongside the main crypto dex.
+ * xyz (trade.xyz) carries the TradFi book — stocks, indices, FX and
+ * commodities ($2.0B OI, checked 2026-12-05); io carries pre-IPO names
+ * (Anthropic, OpenAI). The other live dexes are near-empty (para totals
+ * $5.8M across 34 markets; flx/vntl/hyna/km/cash are fully delisted).
+ */
+export const EXTRA_DEXES = ["xyz", "io"] as const;
+
+const COMMODITIES = new Set([
+  "GOLD",
+  "SILVER",
+  "PLATINUM",
+  "PALLADIUM",
+  "COPPER",
+  "BRENTOIL",
+  "CL",
+  "NATGAS",
+]);
+const INDICES = new Set(["SP500", "XYZ100", "JP225", "KR200", "NIFTY"]);
+const FX = new Set(["EUR", "GBP", "JPY"]);
+const PRE_IPO = new Set(["ANT", "SPCX", "SHEIN", "ANTH", "OAI"]);
+
+/** Asset class for a market, from its dex and base ticker. */
+export function classifyAssetClass(dex: string, baseName: string): AssetClass {
+  if (!dex) return "Crypto";
+  if (COMMODITIES.has(baseName)) return "Commodity";
+  if (INDICES.has(baseName)) return "Index";
+  if (FX.has(baseName)) return "FX";
+  if (PRE_IPO.has(baseName)) return "Pre-IPO";
+  return "Stocks";
+}
+
+/** Full perpetuals market snapshot for one dex ("" = main crypto dex). */
+export async function fetchSnapshot(
+  dex = "",
+): Promise<{ meta: HlAssetMeta; ctx: HlAssetCtx }[]> {
+  const [meta, ctxs] = await postInfo<[{ universe: HlAssetMeta[] }, HlAssetCtx[]]>(
+    dex
+      ? { type: "metaAndAssetCtxs", dex }
+      : { type: "metaAndAssetCtxs" },
+  );
   return meta.universe
     .map((m, i) => ({ meta: m, ctx: ctxs[i] }))
     .filter((pair) => !pair.meta.isDelisted);
 }
 
 /** Parse one snapshot entry into a screener row (deltas filled in later). */
-export function toAssetRow(meta: HlAssetMeta, ctx: HlAssetCtx): AssetRow {
+export function toAssetRow(
+  meta: HlAssetMeta,
+  ctx: HlAssetCtx,
+  dex = "",
+): AssetRow {
   const markPx = parseFloat(ctx.markPx);
   const prevDayPx = parseFloat(ctx.prevDayPx);
   const oiBase = parseFloat(ctx.openInterest);
   const oiUsd = (oiBase * markPx) / 2;
   const dayVolumeUsd = parseFloat(ctx.dayNtlVlm);
+  const displayName = meta.name.includes(":")
+    ? meta.name.split(":").slice(1).join(":")
+    : meta.name;
   const row: AssetRow = {
     coin: meta.name,
+    displayName,
+    dex,
+    assetClass: classifyAssetClass(dex, displayName),
     maxLeverage: meta.maxLeverage,
     szDecimals: meta.szDecimals,
     markPx,
