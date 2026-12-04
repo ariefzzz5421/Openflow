@@ -58,3 +58,42 @@ input[type="number"] {
 .pulse-live {
   animation: pulse-dot 2s ease-in-out infinite;
 }
+
+/* Market-tape marquee for the integrations strip: the track holds two
+   copies of the list and slides by exactly one copy, looping forever. */
+@keyframes tape-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.tape-track {
+  animation: tape-scroll 55s linear infinite;
+  will-change: transform;
+}
+.tape-track:hover {
+  animation-play-state: paused;
+}
+.tape-mask {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 24px,
+    black calc(100% - 24px),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 24px,
+    black calc(100% - 24px),
+    transparent
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .tape-track {
+    animation: none;
+  }
+}

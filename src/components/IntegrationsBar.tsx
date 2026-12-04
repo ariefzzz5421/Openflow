@@ -50,30 +50,36 @@ export default function IntegrationsBar() {
         <HypeMark size={14} />
         TRADE ON
       </span>
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-0.5">
-        {INTEGRATIONS.map((item) => (
-          <a
-            key={item.name}
-            href={item.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex shrink-0 items-center gap-2.5 rounded-xl border border-[#27272a] bg-[#18181b] py-1.5 pl-2 pr-2.5 transition-colors hover:border-zinc-600"
-          >
-            <BrandIcon item={item} />
-            <span className="min-w-0">
-              <span className="flex items-center gap-1 font-sans text-[12px] font-bold leading-tight tracking-tight text-zinc-100">
-                {item.name}
-                <ArrowUpRight
-                  className="h-3 w-3 text-zinc-600 transition-colors group-hover:text-zinc-300"
-                  aria-hidden="true"
-                />
+      {/* Market tape: two copies of the list slide in a seamless loop;
+          hovering pauses the tape. */}
+      <div className="tape-mask min-w-0 flex-1 overflow-hidden">
+        <div className="tape-track flex w-max items-center gap-2 pr-2">
+          {[...INTEGRATIONS, ...INTEGRATIONS].map((item, i) => (
+            <a
+              key={`${item.name}-${i}`}
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-hidden={i >= INTEGRATIONS.length}
+              tabIndex={i >= INTEGRATIONS.length ? -1 : undefined}
+              className="group flex shrink-0 items-center gap-2.5 rounded-xl border border-[#27272a] bg-[#18181b] py-1.5 pl-2 pr-2.5 transition-colors hover:border-zinc-600"
+            >
+              <BrandIcon item={item} />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1 font-sans text-[12px] font-bold leading-tight tracking-tight text-zinc-100">
+                  {item.name}
+                  <ArrowUpRight
+                    className="h-3 w-3 text-zinc-600 transition-colors group-hover:text-zinc-300"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="block font-mono text-[9.5px] leading-tight tabular-nums text-zinc-500">
+                  {item.kind} · {item.feeLabel}
+                </span>
               </span>
-              <span className="block font-mono text-[9.5px] leading-tight tabular-nums text-zinc-500">
-                {item.kind} · {item.feeLabel}
-              </span>
-            </span>
-          </a>
-        ))}
+            </a>
+          ))}
+        </div>
       </div>
     </section>
   );
