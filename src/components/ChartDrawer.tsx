@@ -288,8 +288,8 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
       };
     }
     const [bidLevels, askLevels] = book.levels;
-    const topBids = bidLevels.slice(0, 5);
-    const topAsks = askLevels.slice(0, 5);
+    const topBids = bidLevels.slice(0, 10);
+    const topAsks = askLevels.slice(0, 10);
     let spread: number | null = null;
     if (topBids.length > 0 && topAsks.length > 0) {
       const bestBid = parseFloat(topBids[0].px);
@@ -401,12 +401,6 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         )}
       </div>
 
-      <div className="mx-4 border-t border-[#27272a]" />
-
-      <RiskCalculator rows={rows} coin={coin} onSelectCoin={onSelectCoin} />
-
-      <div className="mx-4 border-t border-[#27272a]" />
-
       {/* Mini L2 book */}
       <section aria-label="Order book" className="p-4">
         <h3 className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-300">
@@ -505,6 +499,11 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
           </div>
         )}
       </section>
+
+      <div className="mx-4 border-t border-[#27272a]" />
+
+      <RiskCalculator rows={rows} coin={coin} onSelectCoin={onSelectCoin} />
+
     </div>
   );
 }
