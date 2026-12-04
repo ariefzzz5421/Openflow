@@ -203,6 +203,8 @@ export default function RiskCalculator({
   const [riskPct, setRiskPct] = useState("5");
   const [entry, setEntry] = useState("");
   const [stopLoss, setStopLoss] = useState("");
+  const [exitPrice, setExitPrice] = useState("");
+  const [direction, setDirection] = useState<"long" | "short">("long");
   const lastCoinRef = useRef(coin);
 
   const selected = rows.find((r) => r.coin === coin) ?? null;
@@ -215,39 +217,84 @@ export default function RiskCalculator({
       lastCoinRef.current = coin;
       setEntry(markPx > 0 ? String(markPx) : "");
       setStopLoss("");
+      setExitPrice("");
     }
   }, [coin, markPx]);
 
-  const result = useMemo(() => {
+  const calc = useMemo(() => {
     const bal = parseFloat(balance);
     const risk = parseFloat(riskPct);
     const ent = parseFloat(entry);
     const sl = parseFloat(stopLoss);
+    const exit = parseFloat(exitPrice);
+    const dirSign = direction === "long" ? 1 : -1;
+
+    /* Position sizing needs a balance, an entry and a stop loss. */
+    let sizing: {
+      riskAmount: number;
+      qty: number;
+      sizeUsd: number;
+      stopDistancePct: number;
+      margins: { lev: number; margin: number }[];
+      makerFee: number;
+      takerFee: number;
+    } | null = null;
     if (
-      !Number.isFinite(bal) ||
-      !Number.isFinite(risk) ||
-      !Number.isFinite(ent) ||
-      !Number.isFinite(sl) ||
-      ent <= 0 ||
-      sl <= 0 ||
-      ent === sl
+      Number.isFinite(bal) &&
+      Number.isFinite(risk) &&
+      Number.isFinite(ent) &&
+      Number.isFinite(sl) &&
+      ent > 0 &&
+      sl > 0 &&
+      ent !== sl
     ) {
-      return null;
+      const riskAmount = (bal * risk) / 100;
+      const perUnitRisk = Math.abs(ent - sl);
+      const qty = riskAmount / perUnitRisk;
+      const sizeUsd = qty * ent;
+      sizing = {
+        riskAmount,
+        qty,
+        sizeUsd,
+        stopDistancePct: (perUnitRisk / ent) * 100,
+        margins: [10, 20, 30].map((lev) => ({ lev, margin: sizeUsd / lev })),
+        makerFee: sizeUsd * MAKER_FEE_RATE,
+        takerFee: sizeUsd * TAKER_FEE_RATE,
+      };
     }
-    const riskAmount = (bal * risk) / 100;
-    const perUnitRisk = Math.abs(ent - sl);
-    const qty = riskAmount / perUnitRisk;
-    const sizeUsd = qty * ent;
-    return {
-      riskAmount,
-      qty,
-      sizeUsd,
-      stopDistancePct: (perUnitRisk / ent) * 100,
-      margins: [10, 20, 30].map((lev) => ({ lev, margin: sizeUsd / lev })),
-      makerFee: sizeUsd * MAKER_FEE_RATE,
-      takerFee: sizeUsd * TAKER_FEE_RATE,
-    };
-  }, [balance, riskPct, entry, stopLoss]);
+
+    /* Exit outcome needs an entry and an exit price; the USD figures
+       also use the sized quantity when a stop loss is set. */
+    let exitOutcome: {
+      movePct: number;
+      grossPnl: number | null;
+      fees: number | null;
+      netPnl: number | null;
+      rMultiple: number | null;
+      rrRatio: number | null;
+    } | null = null;
+    if (Number.isFinite(ent) && Number.isFinite(exit) && ent > 0 && exit > 0 && exit !== ent) {
+      const movePct = ((exit - ent) / ent) * 100 * dirSign;
+      let grossPnl: number | null = null;
+      let fees: number | null = null;
+      let netPnl: number | null = null;
+      let rMultiple: number | null = null;
+      let rrRatio: number | null = null;
+      if (sizing) {
+        grossPnl = sizing.qty * (exit - ent) * dirSign;
+        fees = sizing.sizeUsd * TAKER_FEE_RATE * 2; // taker in + out
+        netPnl = grossPnl - fees;
+        rMultiple = sizing.riskAmount > 0 ? netPnl / sizing.riskAmount : null;
+        const stopDist = Math.abs(ent - sl);
+        rrRatio = stopDist > 0 ? Math.abs(exit - ent) / stopDist : null;
+      }
+      exitOutcome = { movePct, grossPnl, fees, netPnl, rMultiple, rrRatio };
+    }
+
+    return { sizing, exitOutcome };
+  }, [balance, riskPct, entry, stopLoss, exitPrice, direction]);
+
+  const result = calc.sizing;
 
   return (
     <section aria-label="Position and risk calculator" className="p-4">
@@ -260,6 +307,34 @@ export default function RiskCalculator({
         <TokenDropdown rows={rows} coin={coin} onSelectCoin={onSelectCoin} />
       </div>
 
+      {/* Direction toggle */}
+      <div className="mt-2.5 grid grid-cols-2 gap-2" role="group" aria-label="Position direction">
+        <button
+          type="button"
+          onClick={() => setDirection("long")}
+          aria-pressed={direction === "long"}
+          className={`rounded-lg border py-2 font-sans text-[13px] font-bold tracking-tight transition-colors ${
+            direction === "long"
+              ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
+              : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
+          }`}
+        >
+          Long
+        </button>
+        <button
+          type="button"
+          onClick={() => setDirection("short")}
+          aria-pressed={direction === "short"}
+          className={`rounded-lg border py-2 font-sans text-[13px] font-bold tracking-tight transition-colors ${
+            direction === "short"
+              ? "border-red-400/40 bg-red-400/10 text-red-300"
+              : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
+          }`}
+        >
+          Short
+        </button>
+      </div>
+
       <div className="mt-2.5 grid grid-cols-2 gap-2.5">
         <NumberField label="Account Balance" value={balance} onChange={setBalance} prefix="$" />
         <NumberField label="Risk %" value={riskPct} onChange={setRiskPct} step="0.1" />
@@ -270,6 +345,14 @@ export default function RiskCalculator({
           prefix="$"
         />
         <NumberField label="Stop Loss" value={stopLoss} onChange={setStopLoss} prefix="$" />
+        <div className="col-span-2">
+          <NumberField
+            label="Exit Price (Take Profit)"
+            value={exitPrice}
+            onChange={setExitPrice}
+            prefix="$"
+          />
+        </div>
       </div>
       <button
         type="button"
@@ -279,7 +362,7 @@ export default function RiskCalculator({
         Entry = mark {fmtPrice(markPx)}
       </button>
 
-      {result ? (
+      {result && (
         <div className="mt-3 space-y-2.5">
           <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3.5 py-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300/80">
@@ -320,10 +403,64 @@ export default function RiskCalculator({
             </span>
           </div>
         </div>
-      ) : (
+      )}
+
+      {calc.exitOutcome && (
+        <div
+          className={`mt-2.5 rounded-xl border px-3.5 py-3 ${
+            (calc.exitOutcome.netPnl ?? calc.exitOutcome.movePct) >= 0
+              ? "border-emerald-400/20 bg-emerald-400/[0.06]"
+              : "border-red-400/20 bg-red-400/[0.06]"
+          }`}
+        >
+          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+            If exit hits — {direction}
+          </p>
+          {calc.exitOutcome.netPnl !== null ? (
+            <>
+              <p
+                className={`mt-0.5 font-mono text-xl font-bold tabular-nums ${
+                  calc.exitOutcome.netPnl >= 0 ? "text-emerald-300" : "text-red-300"
+                }`}
+              >
+                {calc.exitOutcome.netPnl >= 0 ? "+" : "−"}
+                {fmtUsdFull(Math.abs(calc.exitOutcome.netPnl)).replace("-", "")} net PnL
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+                Gross {fmtUsdFull(calc.exitOutcome.grossPnl ?? 0)}
+                {" · "}Fees −{fmtUsdFull(calc.exitOutcome.fees ?? 0)} (taker in/out)
+                {calc.exitOutcome.rMultiple !== null && (
+                  <>
+                    {" · "}
+                    <span className={calc.exitOutcome.rMultiple >= 0 ? "text-emerald-300" : "text-red-300"}>
+                      {calc.exitOutcome.rMultiple >= 0 ? "+" : ""}
+                      {calc.exitOutcome.rMultiple.toFixed(2)}R
+                    </span>
+                  </>
+                )}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-zinc-500">
+                Price move {calc.exitOutcome.movePct >= 0 ? "+" : ""}
+                {calc.exitOutcome.movePct.toFixed(2)}%
+                {calc.exitOutcome.rrRatio !== null && (
+                  <> · Reward : Risk {calc.exitOutcome.rrRatio.toFixed(2)} : 1</>
+                )}
+              </p>
+            </>
+          ) : (
+            <p className="mt-0.5 font-mono text-[13px] tabular-nums text-zinc-300">
+              Price move {calc.exitOutcome.movePct >= 0 ? "+" : ""}
+              {calc.exitOutcome.movePct.toFixed(2)}% — set a stop loss to size
+              the position and see the USD PnL.
+            </p>
+          )}
+        </div>
+      )}
+
+      {!result && !calc.exitOutcome && (
         <p className="mt-3 rounded-lg border border-dashed border-[#27272a] px-3 py-2.5 text-xs leading-relaxed text-zinc-500">
-          Pick a token, set an entry and a stop loss to size the position from
-          your risk budget.
+          Set an entry and a stop loss to size the position, and an exit price
+          to preview the PnL.
         </p>
       )}
     </section>
