@@ -37,18 +37,39 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/** "49029.5" → "49,029.5" — thousand separators for display. */
+function withCommas(raw: string): string {
+  if (!raw) return "";
+  const dot = raw.indexOf(".");
+  const int = dot === -1 ? raw : raw.slice(0, dot);
+  const dec = dot === -1 ? null : raw.slice(dot + 1);
+  const intFmt = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return dec === null ? intFmt : `${intFmt}.${dec}`;
+}
+
+/** Strip separators and keep only a valid raw numeric string. */
+function toRaw(text: string): string | null {
+  const cleaned = text.replace(/[,\s]/g, "");
+  if (cleaned === "") return "";
+  if (!/^\d*\.?\d*$/.test(cleaned)) return null;
+  return cleaned;
+}
+
 function NumberField({
   label,
   value,
   onChange,
   step,
   prefix,
+  money = false,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   step?: string;
   prefix?: string;
+  /** Money fields show thousand separators (10,000) while storing raw digits. */
+  money?: boolean;
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
@@ -61,16 +82,31 @@ function NumberField({
             {prefix}
           </span>
         )}
-        <input
-          type="number"
-          inputMode="decimal"
-          step={step ?? "any"}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className={`w-full rounded-lg border border-[#27272a] bg-[#09090b] py-2 pr-2.5 font-mono text-[13px] tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50 ${
-            prefix ? "pl-6" : "pl-2.5"
-          }`}
-        />
+        {money ? (
+          <input
+            type="text"
+            inputMode="decimal"
+            value={withCommas(value)}
+            onChange={(e) => {
+              const raw = toRaw(e.target.value);
+              if (raw !== null) onChange(raw);
+            }}
+            className={`w-full rounded-lg border border-[#27272a] bg-[#09090b] py-2 pr-2.5 font-mono text-[13px] tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50 ${
+              prefix ? "pl-6" : "pl-2.5"
+            }`}
+          />
+        ) : (
+          <input
+            type="number"
+            inputMode="decimal"
+            step={step ?? "any"}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            className={`w-full rounded-lg border border-[#27272a] bg-[#09090b] py-2 pr-2.5 font-mono text-[13px] tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50 ${
+              prefix ? "pl-6" : "pl-2.5"
+            }`}
+          />
+        )}
       </span>
     </label>
   );
@@ -213,7 +249,7 @@ function TokenDropdown({
   );
 }
 
-function StatRow({
+function StatCell({
   icon: Icon,
   label,
   value,
@@ -225,14 +261,14 @@ function StatRow({
   accent?: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-white/[0.05] py-1.5 first:border-t-0 first:pt-0 last:pb-0">
-      <span className="flex min-w-0 items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-zinc-500">
+    <div className="min-w-0 rounded-lg border border-white/[0.05] bg-black/20 px-2.5 py-2">
+      <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-zinc-500">
         <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
         <span className="truncate">{label}</span>
-      </span>
-      <span className={`shrink-0 font-mono text-[12px] font-bold tabular-nums ${accent}`}>
+      </p>
+      <p className={`mt-0.5 truncate font-mono text-[13px] font-bold tabular-nums ${accent}`}>
         {value}
-      </span>
+      </p>
     </div>
   );
 }
@@ -253,7 +289,9 @@ export default function RiskCalculator({
   const [sizeStr, setSizeStr] = useState("1000");
   const [marginStr, setMarginStr] = useState("");
   const anchorRef = useRef<"size" | "margin">("size");
-  const lastCoinRef = useRef(coin);
+  /* Starts empty so the entry seeds from the mark on first data load too,
+     not only when the token changes. */
+  const lastCoinRef = useRef("");
 
   const selected = rows.find((r) => r.coin === coin) ?? null;
   const markPx = selected?.markPx ?? 0;
@@ -261,11 +299,11 @@ export default function RiskCalculator({
   const maxLeverage = selected?.maxLeverage ?? 40;
   const lev = Math.min(Math.max(1, leverage || 1), maxLeverage);
 
-  /* When the token changes, seed entry from its mark price and clamp leverage. */
+  /* Seed the entry from the mark when a token is first shown or switched. */
   useEffect(() => {
-    if (lastCoinRef.current !== coin) {
+    if (lastCoinRef.current !== coin && markPx > 0) {
       lastCoinRef.current = coin;
-      setEntry(markPx > 0 ? String(markPx) : "");
+      setEntry(String(markPx));
       setStopLoss("");
       setExitPrice("");
       setSizeStr("1000");
@@ -396,14 +434,15 @@ export default function RiskCalculator({
       </div>
 
       <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-        <NumberField label="Entry Price" value={entry} onChange={setEntry} prefix="$" />
-        <NumberField label="Stop Loss" value={stopLoss} onChange={setStopLoss} prefix="$" />
+        <NumberField label="Entry Price" value={entry} onChange={setEntry} prefix="$" money />
+        <NumberField label="Stop Loss" value={stopLoss} onChange={setStopLoss} prefix="$" money />
         <div className="col-span-2">
           <NumberField
             label="Exit Price (Take Profit)"
             value={exitPrice}
             onChange={setExitPrice}
             prefix="$"
+            money
           />
         </div>
       </div>
@@ -460,129 +499,131 @@ export default function RiskCalculator({
         </div>
       </div>
 
-      {/* Two calculation boxes: Position | Risk */}
-      <div className="mt-3 grid grid-cols-2 items-start gap-2">
-        {/* POSITION box */}
-        <div className="min-w-0 rounded-xl border border-sky-400/25 bg-sky-400/[0.04] p-2.5">
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
-            <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-            Position
-          </p>
-          <div className="mt-2 space-y-2">
-            <NumberField
-              label="Size (USD)"
-              value={sizeField}
-              onChange={(v) => {
-                anchorRef.current = "size";
-                setSizeStr(v);
-              }}
-              prefix="$"
-            />
-            <NumberField
-              label="Margin (USD)"
-              value={marginField}
-              onChange={(v) => {
-                anchorRef.current = "margin";
-                setMarginStr(v);
-              }}
-              prefix="$"
-            />
-          </div>
-          <div className="mt-2">
-            <StatRow
-              icon={Coins}
-              label={`Qty ${displayName}`}
-              value={
-                posQty !== null
-                  ? posQty.toLocaleString("en-US", { maximumFractionDigits: 5 })
-                  : "—"
-              }
-            />
-            <StatRow
-              icon={Flame}
-              label="Liq. Price"
-              value={liq ? fmtPrice(liq.price) : "—"}
-              accent="text-orange-300"
-            />
-            <StatRow
-              icon={Target}
-              label="PnL @ Exit"
-              value={
-                posPnl !== null
-                  ? `${posPnl >= 0 ? "+" : "−"}${fmtUsdFull(Math.abs(posPnl)).replace("-", "")}`
-                  : "—"
-              }
-              accent={
-                posPnl === null
-                  ? "text-zinc-100"
-                  : posPnl >= 0
-                    ? "text-emerald-300"
-                    : "text-red-300"
-              }
-            />
-            <StatRow
-              icon={ShieldAlert}
-              label="Loss @ SL"
-              value={
-                posLoss !== null
-                  ? `−${fmtUsdFull(Math.abs(posLoss)).replace("-", "")}`
-                  : "—"
-              }
-              accent={posLoss === null ? "text-zinc-100" : "text-red-300"}
-            />
-          </div>
+      {/* POSITION CALCULATOR — its own box */}
+      <div className="mt-3 rounded-2xl border border-sky-400/25 bg-sky-400/[0.04] p-3">
+        <p className="flex items-center gap-2 font-sans text-[12px] font-bold uppercase tracking-wider text-sky-300">
+          <Scale className="h-4 w-4" aria-hidden="true" />
+          Position Calculator
+        </p>
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+          <NumberField
+            label="Size (USD)"
+            value={sizeField}
+            onChange={(v) => {
+              anchorRef.current = "size";
+              setSizeStr(v);
+            }}
+            prefix="$"
+            money
+          />
+          <NumberField
+            label="Margin (USD)"
+            value={marginField}
+            onChange={(v) => {
+              anchorRef.current = "margin";
+              setMarginStr(v);
+            }}
+            prefix="$"
+            money
+          />
         </div>
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          <StatCell
+            icon={Coins}
+            label={`Qty ${displayName}`}
+            value={
+              posQty !== null
+                ? posQty.toLocaleString("en-US", { maximumFractionDigits: 5 })
+                : "—"
+            }
+          />
+          <StatCell
+            icon={Flame}
+            label="Liq. Price"
+            value={liq ? fmtPrice(liq.price) : "—"}
+            accent="text-orange-300"
+          />
+          <StatCell
+            icon={Target}
+            label="PnL @ Exit"
+            value={
+              posPnl !== null
+                ? `${posPnl >= 0 ? "+" : "−"}${fmtUsdFull(Math.abs(posPnl)).replace("-", "")}`
+                : "—"
+            }
+            accent={
+              posPnl === null
+                ? "text-zinc-100"
+                : posPnl >= 0
+                  ? "text-emerald-300"
+                  : "text-red-300"
+            }
+          />
+          <StatCell
+            icon={ShieldAlert}
+            label="Loss @ SL"
+            value={
+              posLoss !== null
+                ? `−${fmtUsdFull(Math.abs(posLoss)).replace("-", "")}`
+                : "—"
+            }
+            accent={posLoss === null ? "text-zinc-100" : "text-red-300"}
+          />
+        </div>
+      </div>
 
-        {/* RISK box */}
-        <div className="min-w-0 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.04] p-2.5">
-          <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-            <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-            Risk
-          </p>
-          <div className="mt-2 space-y-2">
-            <NumberField
-              label="Balance (USD)"
-              value={balance}
-              onChange={setBalance}
-              prefix="$"
-            />
-            <NumberField label="Risk %" value={riskPct} onChange={setRiskPct} step="0.1" />
-          </div>
-          <div className="mt-2">
-            <StatRow
-              icon={Scale}
-              label="Size (USD)"
-              value={riskCalc ? fmtUsdFull(riskCalc.sizeUsd) : "—"}
-              accent="text-emerald-300"
-            />
-            <StatRow
-              icon={PiggyBank}
-              label={`Margin @ ${lev}x`}
-              value={riskCalc ? fmtUsdFull(riskCalc.margin) : "—"}
-            />
-            <StatRow
-              icon={ShieldAlert}
-              label="Risk Amount"
-              value={riskCalc ? fmtUsdFull(riskCalc.riskAmount) : "—"}
-              accent="text-red-300"
-            />
-            <StatRow
-              icon={Target}
-              label="PnL @ Exit"
-              value={
-                riskCalc?.netPnl != null
-                  ? `${riskCalc.netPnl >= 0 ? "+" : "−"}${fmtUsdFull(Math.abs(riskCalc.netPnl)).replace("-", "")}`
-                  : "—"
-              }
-              accent={
-                riskCalc?.netPnl == null
-                  ? "text-zinc-100"
-                  : riskCalc.netPnl >= 0
-                    ? "text-emerald-300"
-                    : "text-red-300"
-              }
-            />
-            <StatRow
+      {/* RISK CALCULATOR — its own separate box */}
+      <div className="mt-3 rounded-2xl border border-emerald-400/25 bg-emerald-400/[0.04] p-3">
+        <p className="flex items-center gap-2 font-sans text-[12px] font-bold uppercase tracking-wider text-emerald-300">
+          <Wallet className="h-4 w-4" aria-hidden="true" />
+          Risk Calculator
+        </p>
+        <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+          <NumberField
+            label="Balance (USD)"
+            value={balance}
+            onChange={setBalance}
+            prefix="$"
+            money
+          />
+          <NumberField label="Risk %" value={riskPct} onChange={setRiskPct} step="0.1" />
+        </div>
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          <StatCell
+            icon={Scale}
+            label="Size (USD)"
+            value={riskCalc ? fmtUsdFull(riskCalc.sizeUsd) : "—"}
+            accent="text-emerald-300"
+          />
+          <StatCell
+            icon={PiggyBank}
+            label={`Margin @ ${lev}x`}
+            value={riskCalc ? fmtUsdFull(riskCalc.margin) : "—"}
+          />
+          <StatCell
+            icon={ShieldAlert}
+            label="Risk Amount"
+            value={riskCalc ? fmtUsdFull(riskCalc.riskAmount) : "—"}
+            accent="text-red-300"
+          />
+          <StatCell
+            icon={Target}
+            label="PnL @ Exit"
+            value={
+              riskCalc?.netPnl != null
+                ? `${riskCalc.netPnl >= 0 ? "+" : "−"}${fmtUsdFull(Math.abs(riskCalc.netPnl)).replace("-", "")}`
+                : "—"
+            }
+            accent={
+              riskCalc?.netPnl == null
+                ? "text-zinc-100"
+                : riskCalc.netPnl >= 0
+                  ? "text-emerald-300"
+                  : "text-red-300"
+            }
+          />
+          <div className="col-span-2">
+            <StatCell
               icon={Crosshair}
               label="Reward : Risk"
               value={
