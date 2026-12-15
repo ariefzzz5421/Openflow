@@ -16,7 +16,7 @@ import CoinIcon from "@/components/CoinIcon";
  */
 
 const SECTORS: { cls: AssetClass; label: string; chip: string }[] = [
-  { cls: "Crypto", label: "Crypto", chip: "bg-white/[0.06] text-zinc-300 ring-white/15" },
+  { cls: "Crypto", label: "Crypto", chip: "bg-zinc-500/15 text-zinc-300 ring-zinc-500/30" },
   { cls: "Stocks", label: "Stocks", chip: "bg-sky-400/10 text-sky-300 ring-sky-400/30" },
   { cls: "Commodity", label: "Commodities", chip: "bg-amber-400/10 text-amber-300 ring-amber-400/30" },
   { cls: "Index", label: "Indices", chip: "bg-violet-400/10 text-violet-300 ring-violet-400/30" },
@@ -55,7 +55,7 @@ export default function SectorTape({
           type="button"
           tabIndex={copy === 1 ? -1 : 0}
           onClick={() => onSelectCoin(row.coin)}
-          className="flex shrink-0 items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-white/[0.03]"
+          className="flex shrink-0 items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-zinc-500/10"
         >
           <span
             className={`rounded-full px-1.5 py-px font-mono text-[8.5px] font-bold uppercase tracking-wider ring-1 ${chip}`}
@@ -84,7 +84,7 @@ export default function SectorTape({
   return (
     <div
       aria-label="Top markets by sector"
-      className="tape-mask overflow-hidden border-b border-[#27272a] bg-[#101012]"
+      className="tape-mask overflow-hidden border-b border-[var(--of-border)] bg-[var(--of-header)]"
     >
       <div className="tape-track flex w-max">
         {tapeItems(0)}

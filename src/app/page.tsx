@@ -9,6 +9,7 @@ import ScreenerTable from "@/components/ScreenerTable";
 import { HypeMark } from "@/components/CoinIcon";
 import IntegrationsBar from "@/components/IntegrationsBar";
 import SectorTape from "@/components/SectorTape";
+import ThemeToggle from "@/components/ThemeToggle";
 import SectorOpenInterestChart, {
   type SectorKey,
 } from "@/components/SectorOpenInterestChart";
@@ -65,7 +66,7 @@ export default function HomePage() {
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
       {/* Top status bar */}
-      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[#27272a] bg-[#0c0c0e] px-4 py-2.5">
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--of-border)] bg-[var(--of-header)] px-4 py-2.5">
         <Logo />
         <span className="hidden items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-zinc-400 sm:inline-flex">
           <HypeMark size={16} />
@@ -85,7 +86,8 @@ export default function HomePage() {
             </span>
           </span>
         </div>
-        <div className="relative ml-auto w-full sm:w-64">
+        <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
             aria-hidden="true"
@@ -97,11 +99,13 @@ export default function HomePage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search asset"
             aria-label="Search asset"
-            className="w-full rounded-lg border border-[#27272a] bg-[#18181b] py-2 pl-9 pr-9 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-emerald-400/50"
+            className="w-full rounded-lg border border-[var(--of-border)] bg-[var(--of-surface)] py-2 pl-9 pr-9 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-emerald-400/50"
           />
-          <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[#27272a] bg-[#09090b] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
+          <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[var(--of-border)] bg-[var(--of-bg)] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
             /
           </kbd>
+          </div>
+          <ThemeToggle />
         </div>
       </header>
 
@@ -117,7 +121,7 @@ export default function HomePage() {
       <main className="flex min-h-0 flex-1 flex-col p-3">
         <section
           aria-label="Momentum and open interest screener"
-          className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[#27272a] bg-[#18181b] lg:min-h-0"
+          className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--of-border)] bg-[var(--of-surface)] lg:min-h-0"
         >
           <ScreenerTable
             rows={screener.rows}

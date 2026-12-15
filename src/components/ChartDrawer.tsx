@@ -39,19 +39,28 @@ import RiskCalculator from "@/components/RiskCalculator";
 import FightingOrderbook from "@/components/FightingOrderbook";
 import PerpDangerScanner from "@/components/PerpDangerScanner";
 
-const CHART_THEME = {
-  layout: {
-    background: { color: "transparent" },
-    textColor: "#a1a1aa",
-    fontFamily: "var(--font-jetbrains-mono), monospace",
-    fontSize: 10,
-  },
-  grid: {
-    vertLines: { color: "rgba(255,255,255,0.04)" },
-    horzLines: { color: "rgba(255,255,255,0.04)" },
-  },
-  timeScale: { borderColor: "#27272a", timeVisible: true },
-  rightPriceScale: { borderColor: "#27272a" },
+/* Canvas chart colours follow the site theme (data-theme on <html>). */
+function chartTheme() {
+  const light =
+    typeof document !== "undefined" &&
+    document.documentElement.dataset.theme === "light";
+  return {
+    layout: {
+      background: { color: "transparent" },
+      textColor: light ? "#52525b" : "#a1a1aa",
+      fontFamily: "var(--font-jetbrains-mono), monospace",
+      fontSize: 10,
+    },
+    grid: {
+      vertLines: { color: light ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.04)" },
+      horzLines: { color: light ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.04)" },
+    },
+    timeScale: { borderColor: light ? "#dcdce2" : "#27272a", timeVisible: true },
+    rightPriceScale: { borderColor: light ? "#dcdce2" : "#27272a" },
+  };
+}
+
+const CHART_BEHAVIOUR = {
   /* Full interactivity: drag / touch pan, wheel + pinch zoom. Vertical
      touch drag still scrolls the page on phones. */
   handleScroll: {
@@ -165,12 +174,14 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
   useEffect(() => {
     if (!priceContainerRef.current || !oiContainerRef.current) return;
     const priceChart = createChart(priceContainerRef.current, {
-      ...CHART_THEME,
+      ...chartTheme(),
+      ...CHART_BEHAVIOUR,
       height: 264,
       autoSize: true,
     });
     const oiChart = createChart(oiContainerRef.current, {
-      ...CHART_THEME,
+      ...chartTheme(),
+      ...CHART_BEHAVIOUR,
       height: 168,
       autoSize: true,
     });
@@ -210,7 +221,18 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
     };
     priceChart.timeScale().subscribeVisibleTimeRangeChange(syncPriceToOi);
 
+    /* Re-skin both panes when the theme toggle flips data-theme. */
+    const themeObserver = new MutationObserver(() => {
+      priceChart.applyOptions(chartTheme());
+      oiChart.applyOptions(chartTheme());
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+
     return () => {
+      themeObserver.disconnect();
       priceChart.timeScale().unsubscribeVisibleTimeRangeChange(syncPriceToOi);
       priceChart.remove();
       oiChart.remove();
@@ -317,7 +339,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
             <CoinIcon coin={coin} size={28} />
             <span className="truncate">
               {displayName}
-              <span className="ml-2 inline-flex translate-y-[-2px] items-center gap-1 rounded-full border border-[#27272a] bg-[#09090b] px-2 py-0.5 align-middle font-mono text-[9px] font-semibold tracking-wider text-zinc-400">
+              <span className="ml-2 inline-flex translate-y-[-2px] items-center gap-1 rounded-full border border-[var(--of-border)] bg-[var(--of-bg)] px-2 py-0.5 align-middle font-mono text-[9px] font-semibold tracking-wider text-zinc-400">
                 <HypeMark size={11} />
                 {row?.dex
                   ? `${row.dex.toUpperCase()} · HIP-3 · ${row.assetClass.toUpperCase()}`
@@ -341,7 +363,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
           <select
             value={interval}
             onChange={(e) => setInterval(e.target.value as CandleInterval)}
-            className="appearance-none rounded-lg border border-[#27272a] bg-[#09090b] py-1.5 pl-3 pr-8 font-mono text-[12px] font-semibold tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50"
+            className="appearance-none rounded-lg border border-[var(--of-border)] bg-[var(--of-bg)] py-1.5 pl-3 pr-8 font-mono text-[12px] font-semibold tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50"
           >
             {CANDLE_INTERVALS.map((iv) => (
               <option key={iv} value={iv}>
@@ -369,7 +391,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
             className={`rounded-lg border p-1.5 transition-colors ${
               chartType === id
                 ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
-                : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
+                : "border-[var(--of-border)] text-zinc-500 hover:text-zinc-200"
             }`}
           >
             <Icon className="h-4 w-4" aria-hidden="true" />
@@ -383,7 +405,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
           onClick={() => priceChartRef.current?.timeScale().fitContent()}
           aria-label="Reset chart view"
           title="Reset view — fit all candles"
-          className="ml-auto rounded-lg border border-[#27272a] p-1.5 text-zinc-500 transition-colors hover:text-zinc-200"
+          className="ml-auto rounded-lg border border-[var(--of-border)] p-1.5 text-zinc-500 transition-colors hover:text-zinc-200"
         >
           <Expand className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -406,11 +428,11 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
       {/* Fighting order book + FOMO danger scanner */}
       <FightingOrderbook book={book} displayName={displayName} />
 
-      <div className="mx-4 border-t border-[#27272a]" />
+      <div className="mx-4 border-t border-[var(--of-border)]" />
 
       {row && <PerpDangerScanner row={row} rows={rows} />}
 
-      <div className="mx-4 border-t border-[#27272a]" />
+      <div className="mx-4 border-t border-[var(--of-border)]" />
 
       <RiskCalculator rows={rows} coin={coin} onSelectCoin={onSelectCoin} />
 

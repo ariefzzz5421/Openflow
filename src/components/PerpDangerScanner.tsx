@@ -317,7 +317,7 @@ export default function PerpDangerScanner({
               placeholder="0x… wallet address"
               spellCheck={false}
               autoComplete="off"
-              className="w-full min-w-0 rounded-lg border border-[#27272a] bg-[#09090b] py-2.5 pl-9 pr-3 font-mono text-[12px] tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-orange-400/50"
+              className="w-full min-w-0 rounded-lg border border-[var(--of-border)] bg-[var(--of-bg)] py-2.5 pl-9 pr-3 font-mono text-[12px] tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-orange-400/50"
             />
           </label>
           <button
@@ -337,11 +337,11 @@ export default function PerpDangerScanner({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.16 }}
-              className="absolute inset-x-0 top-full z-20 mt-2 min-w-0 overflow-hidden rounded-xl border border-[#27272a] bg-[#101318] shadow-2xl"
+              className="absolute inset-x-0 top-full z-20 mt-2 min-w-0 overflow-hidden rounded-xl border border-[var(--of-border)] bg-[var(--of-surface-2)] shadow-2xl"
               role="listbox"
               aria-label="Sample profiles"
             >
-              <p className="border-b border-[#27272a] px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              <p className="border-b border-[var(--of-border)] px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                 Live Search Preview · Sample profiles (demo data)
               </p>
               {SAMPLES.map((s) => (
@@ -352,7 +352,7 @@ export default function PerpDangerScanner({
                   aria-selected={false}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => runSample(s)}
-                  className="block w-full min-w-0 px-3 py-2.5 text-left transition-colors hover:bg-white/[0.04]"
+                  className="block w-full min-w-0 px-3 py-2.5 text-left transition-colors hover:bg-zinc-500/10"
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-sans text-[13px] font-bold tracking-tight text-zinc-100">
@@ -365,7 +365,7 @@ export default function PerpDangerScanner({
                   <span className="block truncate text-[11px] text-zinc-500">{s.blurb}</span>
                 </button>
               ))}
-              <p className="border-t border-[#27272a] px-3 py-2 text-[11px] text-zinc-600">
+              <p className="border-t border-[var(--of-border)] px-3 py-2 text-[11px] text-zinc-600">
                 Or paste a real 0x address and press Scan for live positions.
               </p>
             </motion.div>
@@ -383,7 +383,7 @@ export default function PerpDangerScanner({
       {wallet && result && (
         <div className="mt-4 min-w-0">
           {/* Score header */}
-          <div className="flex min-w-0 flex-wrap items-center gap-4 rounded-xl border border-[#27272a] bg-[#0A0D10] p-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-4 rounded-xl border border-[var(--of-border)] bg-[var(--of-inset)] p-4">
             <div className="min-w-0">
               <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                 Danger Score
@@ -413,7 +413,7 @@ export default function PerpDangerScanner({
                 </span>
               </div>
               <div
-                className="mt-2.5 h-2.5 w-full min-w-0 overflow-hidden rounded-full bg-white/[0.06]"
+                className="mt-2.5 h-2.5 w-full min-w-0 overflow-hidden rounded-full bg-zinc-500/15"
                 role="img"
                 aria-label={`Danger score ${result.score} of 100, ${result.badge}`}
               >
@@ -445,7 +445,7 @@ export default function PerpDangerScanner({
           )}
 
           {result.positions.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-[#27272a] bg-[#101318] px-4 py-6 text-center text-[13px] text-zinc-400">
+            <p className="mt-3 rounded-xl border border-[var(--of-border)] bg-[var(--of-surface-2)] px-4 py-6 text-center text-[13px] text-zinc-400">
               No open perp positions on this wallet — nothing to score.
             </p>
           ) : (
@@ -453,7 +453,7 @@ export default function PerpDangerScanner({
               {result.positions.map(({ position: p, score, liqDistancePct, factors }) => (
                 <article
                   key={`${p.dex}-${p.coin}`}
-                  className="min-w-0 rounded-xl border border-[#27272a] bg-[#101318] p-3"
+                  className="min-w-0 rounded-xl border border-[var(--of-border)] bg-[var(--of-surface-2)] p-3"
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="font-display text-[14px] font-bold tracking-tight text-zinc-50">
@@ -510,7 +510,7 @@ export default function PerpDangerScanner({
                         <span className="w-[132px] shrink-0 truncate text-[10.5px] text-zinc-400">
                           {f.label} {f.weight}%
                         </span>
-                        <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                        <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-zinc-500/15">
                           <motion.div
                             initial={false}
                             animate={{ width: `${Math.round(f.points)}%` }}

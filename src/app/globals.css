@@ -11,22 +11,116 @@ body {
   height: 100%;
 }
 
+/* ---- Theme tokens -------------------------------------------------------
+   Dark is the default terminal theme. Light remaps the surface tokens and
+   the zinc/accent utility palette (Tailwind v4 utilities resolve through
+   --color-* variables), so every component flips without per-component
+   dark: variants. Green/red market semantics are preserved, deepened for
+   contrast on light surfaces. */
+:root {
+  --of-bg: #09090b;
+  --of-header: #0c0c0e;
+  --of-surface: #18181b;
+  --of-surface-2: #101318;
+  --of-inset: #0a0d10;
+  --of-border: #27272a;
+  --of-scrollbar: #3f3f46;
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --of-bg: #f4f4f5;
+  --of-header: #ffffff;
+  --of-surface: #ffffff;
+  --of-surface-2: #fafafa;
+  --of-inset: #ececf1;
+  --of-border: #dcdce2;
+  --of-scrollbar: #b9b9c4;
+  color-scheme: light;
+
+  /* Zinc scale inverted: 50–400 were light-on-dark text, now dark-on-light;
+     700–900 were dark fills, now light fills. 500/600 stay mid muted. */
+  --color-zinc-50: #09090b;
+  --color-zinc-100: #18181b;
+  --color-zinc-200: #27272a;
+  --color-zinc-300: #3f3f46;
+  --color-zinc-400: #52525b;
+  --color-zinc-500: #63636d;
+  --color-zinc-600: #71717a;
+  --color-zinc-700: #d4d4d8;
+  --color-zinc-800: #e4e4e7;
+  --color-zinc-900: #fafafa;
+
+  /* Accents deepened so 300/400 text keeps contrast on white. */
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-red-300: #b91c1c;
+  --color-red-400: #dc2626;
+  --color-amber-300: #b45309;
+  --color-amber-400: #d97706;
+  --color-orange-200: #9a3412;
+  --color-orange-300: #c2410c;
+  --color-orange-400: #ea580c;
+  --color-sky-300: #0369a1;
+  --color-sky-400: #0284c7;
+  --color-blue-400: #2563eb;
+  --color-violet-300: #6d28d9;
+  --color-violet-400: #7c3aed;
+  --color-teal-300: #0f766e;
+  --color-teal-400: #0d9488;
+  --color-fuchsia-300: #a21caf;
+  --color-fuchsia-400: #c026d3;
+}
+
 body {
-  background-color: #09090b;
+  background-color: var(--of-bg);
   overflow-x: hidden;
+}
+
+/* Circular theme reveal: the new snapshot expands from the toggle button
+   (clip-path animated in ThemeToggle); disable the default cross-fade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* Fallback fade for browsers without View Transitions. */
+html.theme-fade *,
+html.theme-fade *::before,
+html.theme-fade *::after {
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease,
+    fill 0.35s ease,
+    stroke 0.35s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.theme-fade *,
+  html.theme-fade *::before,
+  html.theme-fade *::after {
+    transition: none !important;
+  }
 }
 
 /* Slim terminal scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3f3f46 transparent;
+  scrollbar-color: var(--of-scrollbar) transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: var(--of-scrollbar);
   border-radius: 8px;
 }
 *::-webkit-scrollbar-track {

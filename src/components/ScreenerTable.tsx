@@ -191,7 +191,7 @@ export default function ScreenerTable({
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition-colors ${
                 active
                   ? "bg-zinc-100 text-zinc-900 ring-zinc-100"
-                  : "bg-white/[0.03] text-zinc-400 ring-white/10 hover:text-zinc-100"
+                  : "bg-zinc-500/10 text-zinc-400 ring-zinc-500/25 hover:text-zinc-100"
               }`}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${f.dot}`} aria-hidden="true" />
@@ -207,7 +207,7 @@ export default function ScreenerTable({
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value as ClassFilter)}
-            className="appearance-none rounded-full border border-white/10 bg-white/[0.03] py-1.5 pl-3 pr-8 text-xs font-semibold text-zinc-300 outline-none transition-colors focus:border-emerald-400/50"
+            className="appearance-none rounded-full border border-zinc-500/25 bg-zinc-500/10 py-1.5 pl-3 pr-8 text-xs font-semibold text-zinc-300 outline-none transition-colors focus:border-emerald-400/50"
           >
             {CLASS_FILTERS.map((c) => (
               <option key={c.key} value={c.key}>
@@ -243,8 +243,8 @@ export default function ScreenerTable({
       {/* Table */}
       <div className="min-h-0 flex-1 overflow-auto">
         <table className="w-full border-collapse text-[13px]">
-          <thead className="sticky top-0 z-10 bg-[#18181b]">
-            <tr className="border-y border-[#27272a] text-[11px]">
+          <thead className="sticky top-0 z-10 bg-[var(--of-surface)]">
+            <tr className="border-y border-[var(--of-border)] text-[11px]">
               {th("Asset", "displayName", "left")}
               {th("Price", "markPx")}
               {th("24h %", "priceChange24h")}
@@ -266,8 +266,8 @@ export default function ScreenerTable({
                 <tr
                   key={r.coin}
                   onClick={() => onSelect(r.coin)}
-                  className={`cursor-pointer border-b border-white/[0.04] transition-colors ${
-                    isActive ? "bg-emerald-400/[0.07]" : "hover:bg-white/[0.03]"
+                  className={`cursor-pointer border-b border-zinc-500/15 transition-colors ${
+                    isActive ? "bg-emerald-400/[0.07]" : "hover:bg-zinc-500/10"
                   }`}
                 >
                   <td className="px-3 py-2">

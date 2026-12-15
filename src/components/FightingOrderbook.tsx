@@ -238,7 +238,7 @@ export default function FightingOrderbook({
           <span>Value blocks (USD) · Size ({displayName})</span>
         </div>
         {rows([...asks].reverse())}
-        <div className="my-2 border-t border-dashed border-[#27272a]" aria-hidden="true" />
+        <div className="my-2 border-t border-dashed border-[var(--of-border)]" aria-hidden="true" />
         {rows(bids)}
         {asks.length === 0 && bids.length === 0 && (
           <p className="py-3 text-center font-sans text-xs text-zinc-600">

@@ -26,7 +26,7 @@ export function HypeMark({ size = 12 }: { size?: number }) {
       width={size}
       height={size}
       loading="lazy"
-      className="rounded-full bg-[#0b0e0d] ring-2 ring-[#18181b]"
+      className="rounded-full bg-[#0b0e0d] ring-2 ring-[var(--of-surface)]"
       style={{ width: size, height: size }}
     />
   );

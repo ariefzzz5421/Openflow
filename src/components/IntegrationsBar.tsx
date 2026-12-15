@@ -44,7 +44,7 @@ export default function IntegrationsBar() {
   return (
     <section
       aria-label="Apps and wallets with Hyperliquid perps trading"
-      className="flex min-w-0 items-center gap-3 border-t border-[#27272a] bg-[#0c0c0e] px-4 py-2"
+      className="flex min-w-0 items-center gap-3 border-t border-[var(--of-border)] bg-[var(--of-header)] px-4 py-2"
     >
       <span className="hidden shrink-0 items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-zinc-500 min-[420px]:inline-flex">
         <HypeMark size={14} />
@@ -62,7 +62,7 @@ export default function IntegrationsBar() {
               rel="noopener noreferrer"
               aria-hidden={i >= INTEGRATIONS.length}
               tabIndex={i >= INTEGRATIONS.length ? -1 : undefined}
-              className="group flex shrink-0 items-center gap-2.5 rounded-xl border border-[#27272a] bg-[#18181b] py-1.5 pl-2 pr-2.5 transition-colors hover:border-zinc-600"
+              className="group flex shrink-0 items-center gap-2.5 rounded-xl border border-[var(--of-border)] bg-[var(--of-surface)] py-1.5 pl-2 pr-2.5 transition-colors hover:border-zinc-600"
             >
               <BrandIcon item={item} />
               <span className="min-w-0">

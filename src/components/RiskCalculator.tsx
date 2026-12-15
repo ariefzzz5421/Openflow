@@ -91,7 +91,7 @@ function NumberField({
               const raw = toRaw(e.target.value);
               if (raw !== null) onChange(raw);
             }}
-            className={`w-full rounded-lg border border-[#27272a] bg-[#09090b] py-2 pr-2.5 font-mono text-[13px] tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50 ${
+            className={`w-full rounded-lg border border-[var(--of-border)] bg-[var(--of-bg)] py-2 pr-2.5 font-mono text-[13px] tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50 ${
               prefix ? "pl-6" : "pl-2.5"
             }`}
           />
@@ -102,7 +102,7 @@ function NumberField({
             step={step ?? "any"}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className={`w-full rounded-lg border border-[#27272a] bg-[#09090b] py-2 pr-2.5 font-mono text-[13px] tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50 ${
+            className={`w-full rounded-lg border border-[var(--of-border)] bg-[var(--of-bg)] py-2 pr-2.5 font-mono text-[13px] tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50 ${
               prefix ? "pl-6" : "pl-2.5"
             }`}
           />
@@ -148,7 +148,7 @@ function TokenDropdown({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2.5 rounded-lg border border-[#27272a] bg-[#09090b] px-2.5 py-2 text-left outline-none transition-colors focus:border-emerald-400/50"
+        className="flex w-full items-center gap-2.5 rounded-lg border border-[var(--of-border)] bg-[var(--of-bg)] px-2.5 py-2 text-left outline-none transition-colors focus:border-emerald-400/50"
       >
         {selected ? (
           <>
@@ -167,7 +167,7 @@ function TokenDropdown({
                 Mark {fmtPrice(selected.markPx)}
               </span>
             </span>
-            <span className="shrink-0 rounded-md bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-zinc-300 ring-1 ring-white/10">
+            <span className="shrink-0 rounded-md bg-zinc-500/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-zinc-300 ring-1 ring-zinc-500/25">
               {selected.maxLeverage}x
             </span>
           </>
@@ -189,8 +189,8 @@ function TokenDropdown({
             className="fixed inset-0 z-10 cursor-default"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute left-0 right-0 top-full z-20 mt-1.5 overflow-hidden rounded-xl border border-[#27272a] bg-[#101012] shadow-2xl shadow-black/60">
-            <div className="relative border-b border-[#27272a]">
+          <div className="absolute left-0 right-0 top-full z-20 mt-1.5 overflow-hidden rounded-xl border border-[var(--of-border)] bg-[var(--of-header)] shadow-2xl shadow-zinc-950/30">
+            <div className="relative border-b border-[var(--of-border)]">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500"
                 aria-hidden="true"
@@ -215,7 +215,7 @@ function TokenDropdown({
                     setFilter("");
                   }}
                   className={`flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left transition-colors ${
-                    r.coin === coin ? "bg-emerald-400/[0.08]" : "hover:bg-white/[0.04]"
+                    r.coin === coin ? "bg-emerald-400/[0.08]" : "hover:bg-zinc-500/10"
                   }`}
                 >
                   <CoinIcon coin={r.coin} size={22} />
@@ -261,7 +261,7 @@ function StatCell({
   accent?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border border-white/[0.05] bg-black/20 px-2.5 py-2">
+    <div className="min-w-0 rounded-lg border border-zinc-500/15 bg-zinc-500/10 px-2.5 py-2">
       <p className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-zinc-500">
         <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden="true" />
         <span className="truncate">{label}</span>
@@ -398,7 +398,7 @@ export default function RiskCalculator({
 
       {/* Tab switcher: 1 = Calculator, 2 = Position */}
       <div
-        className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-[#27272a] bg-[#09090b] p-1"
+        className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-[var(--of-border)] bg-[var(--of-bg)] p-1"
         role="tablist"
         aria-label="Calculator mode"
       >
@@ -446,7 +446,7 @@ export default function RiskCalculator({
           className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-sans text-[13px] font-bold tracking-tight transition-colors ${
             direction === "long"
               ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
-              : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
+              : "border-[var(--of-border)] text-zinc-500 hover:text-zinc-200"
           }`}
         >
           <TrendingUp className="h-4 w-4" aria-hidden="true" />
@@ -459,7 +459,7 @@ export default function RiskCalculator({
           className={`flex items-center justify-center gap-1.5 rounded-lg border py-2 font-sans text-[13px] font-bold tracking-tight transition-colors ${
             direction === "short"
               ? "border-red-400/40 bg-red-400/10 text-red-300"
-              : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
+              : "border-[var(--of-border)] text-zinc-500 hover:text-zinc-200"
           }`}
         >
           <TrendingDown className="h-4 w-4" aria-hidden="true" />
@@ -527,7 +527,7 @@ export default function RiskCalculator({
       )}
 
       {/* Leverage control */}
-      <div className="mt-2.5 rounded-xl border border-[#27272a] bg-[#09090b] px-3 py-2.5">
+      <div className="mt-2.5 rounded-xl border border-[var(--of-border)] bg-[var(--of-bg)] px-3 py-2.5">
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
             <Gauge className="h-3.5 w-3.5 text-zinc-400" aria-hidden="true" />
@@ -569,7 +569,7 @@ export default function RiskCalculator({
               className={`flex-1 rounded-md border py-1 font-mono text-[10.5px] font-semibold tabular-nums transition-colors ${
                 lev === v
                   ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-300"
-                  : "border-[#27272a] text-zinc-500 hover:text-zinc-200"
+                  : "border-[var(--of-border)] text-zinc-500 hover:text-zinc-200"
               }`}
             >
               {i === arr.length - 1 ? `MAX ${v}x` : `${v}x`}

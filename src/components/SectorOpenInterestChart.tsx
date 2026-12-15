@@ -100,7 +100,7 @@ export default function SectorOpenInterestChart({
   return (
     <section
       aria-label="Open interest allocation by sector"
-      className="min-w-0 border-b border-[#27272a] bg-[#0A0D10] px-4 py-3"
+      className="min-w-0 border-b border-[var(--of-border)] bg-[var(--of-inset)] px-4 py-3"
     >
       {/* Header */}
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
@@ -117,14 +117,14 @@ export default function SectorOpenInterestChart({
           <button
             type="button"
             onClick={() => onSelectSector(null)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300 transition-colors hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-full border border-zinc-500/30 bg-zinc-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300 transition-colors hover:text-zinc-50"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
             Reset / All Sectors
           </button>
         )}
         <div
-          className="ml-auto flex shrink-0 rounded-full border border-white/10 bg-white/[0.03] p-0.5"
+          className="ml-auto flex shrink-0 rounded-full border border-zinc-500/25 bg-zinc-500/10 p-0.5"
           role="group"
           aria-label="Value mode"
         >
@@ -211,7 +211,7 @@ export default function SectorOpenInterestChart({
               onClick={() => toggle(s.key)}
               onMouseEnter={() => setHovered(s.key)}
               onMouseLeave={() => setHovered(null)}
-              className={`min-w-0 rounded-xl border border-[#27272a] bg-[#101318] p-3 text-left transition-colors hover:border-zinc-600 ${
+              className={`min-w-0 rounded-xl border border-[var(--of-border)] bg-[var(--of-surface-2)] p-3 text-left transition-colors hover:border-zinc-600 ${
                 active ? `ring-1 ${s.ring}` : ""
               }`}
             >
@@ -247,7 +247,7 @@ export default function SectorOpenInterestChart({
               </span>
               <span className="mt-2 flex min-w-0 items-center gap-2">
                 {s.top ? (
-                  <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] tabular-nums text-zinc-300 ring-1 ring-white/10">
+                  <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-zinc-500/10 px-2 py-0.5 font-mono text-[10px] tabular-nums text-zinc-300 ring-1 ring-zinc-500/25">
                     Top: {s.top.displayName} · {fmtUsd(s.top.oiUsd)}
                   </span>
                 ) : (
