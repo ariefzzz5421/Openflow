@@ -21,7 +21,6 @@ import {
   ChartLine,
   ChevronDown,
   Expand,
-  Layers,
   Star,
 } from "lucide-react";
 import { useWatchlist } from "@/hooks/useWatchlist";
@@ -41,7 +40,6 @@ import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import RiskCalculator from "@/components/RiskCalculator";
 import FightingOrderbook from "@/components/FightingOrderbook";
 import OrderbookWarArena from "@/components/OrderbookWarArena";
-import LiquidityHeatmapOverlay from "@/components/LiquidityHeatmapOverlay";
 
 /* Canvas chart colours follow the site theme (data-theme on <html>). */
 function chartTheme() {
@@ -83,6 +81,15 @@ const CHART_BEHAVIOUR = {
 
 type ChartType = "candles" | "bars" | "line" | "area";
 
+/** Dropdown value: a candle interval, or a long range preset. 5Y plots
+    weekly candles for ~5 years; ALL plots monthly candles back to the
+    asset's first Hyperliquid history (shorter for newer listings). */
+type Timeframe = CandleInterval | "5Y" | "ALL";
+const RANGE_PRESETS: Record<"5Y" | "ALL", { interval: CandleInterval; bars: number; note: string }> = {
+  "5Y": { interval: "1w", bars: 262, note: "5Y · weekly candles" },
+  ALL: { interval: "1M", bars: 240, note: "ALL · monthly candles since listing" },
+};
+
 const CHART_TYPES: { id: ChartType; label: string; Icon: typeof ChartCandlestick }[] = [
   { id: "candles", label: "Candlestick chart", Icon: ChartCandlestick },
   { id: "bars", label: "Bar chart", Icon: ChartColumn },
@@ -119,11 +126,10 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
   const coin = row?.coin ?? "BTC";
   const watchlist = useWatchlist();
   const displayName = row?.displayName ?? coin;
-  const [interval, setInterval] = useState<CandleInterval>("15m");
+  const [timeframe, setTimeframe] = useState<Timeframe>("15m");
   const [chartType, setChartType] = useState<ChartType>("candles");
-  const [liquidityOn, setLiquidityOn] = useState(true);
   const [book, setBook] = useState<HlL2Book | null>(null);
-  const [candles, setCandles] = useState<HlCandle[]>([]);
+  const [historyFrom, setHistoryFrom] = useState<number | null>(null);
   const priceContainerRef = useRef<HTMLDivElement | null>(null);
   const oiContainerRef = useRef<HTMLDivElement | null>(null);
   const priceChartRef = useRef<IChartApi | null>(null);
@@ -268,10 +274,16 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
     let cancelled = false;
     const load = async () => {
       try {
-        const candles = await fetchCandles(coin, interval);
+        const preset =
+          timeframe === "5Y" || timeframe === "ALL" ? RANGE_PRESETS[timeframe] : null;
+        const candles = await fetchCandles(
+          coin,
+          preset ? preset.interval : (timeframe as CandleInterval),
+          preset ? preset.bars : 200,
+        );
         if (cancelled || !priceSeriesRef.current) return;
         candlesRef.current = candles;
-        setCandles(candles);
+        setHistoryFrom(candles.length > 0 ? candles[0].t : null);
         chartDataRef.current.price = candles.length;
         if (chartTypeRef.current === "line" || chartTypeRef.current === "area") {
           (priceSeriesRef.current as ISeriesApi<"Line">).setData(
@@ -284,10 +296,14 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         }
         /* Jump to the live edge only when the coin/interval changes —
            routine 15s refreshes must not yank the user's pan/zoom back. */
-        const viewKey = `${coin}|${interval}`;
+        const viewKey = `${coin}|${timeframe}`;
         if (viewKeyRef.current !== viewKey) {
           viewKeyRef.current = viewKey;
-          priceChartRef.current?.timeScale().scrollToRealTime();
+          if (timeframe === "5Y" || timeframe === "ALL") {
+            priceChartRef.current?.timeScale().fitContent();
+          } else {
+            priceChartRef.current?.timeScale().scrollToRealTime();
+          }
         }
       } catch {
         /* keep the previous candles on screen */
@@ -299,7 +315,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
       cancelled = true;
       window.clearInterval(id);
     };
-  }, [coin, interval]);
+  }, [coin, timeframe]);
 
   /* Plot the tracked OI series. */
   useEffect(() => {
@@ -340,20 +356,12 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-      {/* Drawer header */}
-      <div className="flex items-center justify-between gap-3 px-4 pt-4">
+      {/* Drawer header: watchlist star in the top-right corner,
+          timeframe selector shifted down beneath it */}
+      <div className="flex items-start justify-between gap-3 px-4 pt-4">
         <div className="min-w-0">
           <h2 className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-zinc-50">
             <CoinIcon coin={coin} size={28} />
-            <button
-              type="button"
-              aria-label={watchlist.has(coin) ? "Remove from watchlist" : "Add to watchlist"}
-              aria-pressed={watchlist.has(coin)}
-              onClick={() => watchlist.toggle(coin)}
-              className="shrink-0 rounded-lg border border-[var(--of-border)] p-1.5 text-zinc-500 transition-colors hover:text-amber-400"
-            >
-              <Star className={`h-4 w-4 ${watchlist.has(coin) ? "fill-amber-400 text-amber-400" : ""}`} aria-hidden="true" />
-            </button>
             <span className="truncate">
               {displayName}
               <span className="ml-2 inline-flex translate-y-[-2px] items-center gap-1 rounded-full border border-[var(--of-border)] bg-[var(--of-bg)] px-2 py-0.5 align-middle font-mono text-[9px] font-semibold tracking-wider text-zinc-400">
@@ -375,24 +383,37 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
             </p>
           )}
         </div>
-        <label className="relative shrink-0">
-          <span className="sr-only">Chart timeframe</span>
-          <select
-            value={interval}
-            onChange={(e) => setInterval(e.target.value as CandleInterval)}
-            className="appearance-none rounded-lg border border-[var(--of-border)] bg-[var(--of-bg)] py-1.5 pl-3 pr-8 font-mono text-[12px] font-semibold tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50"
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <button
+            type="button"
+            aria-label={watchlist.has(coin) ? "Remove from watchlist" : "Add to watchlist"}
+            aria-pressed={watchlist.has(coin)}
+            onClick={() => watchlist.toggle(coin)}
+            className="rounded-lg border border-[var(--of-border)] p-1.5 text-zinc-500 transition-colors hover:text-amber-400"
           >
-            {CANDLE_INTERVALS.map((iv) => (
-              <option key={iv} value={iv}>
-                {iv}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            aria-hidden="true"
-          />
-        </label>
+            <Star className={`h-4 w-4 ${watchlist.has(coin) ? "fill-amber-400 text-amber-400" : ""}`} aria-hidden="true" />
+          </button>
+          <label className="relative mt-1 shrink-0">
+            <span className="sr-only">Chart timeframe</span>
+            <select
+              value={timeframe}
+              onChange={(e) => setTimeframe(e.target.value as Timeframe)}
+              className="appearance-none rounded-lg border border-[var(--of-border)] bg-[var(--of-bg)] py-1.5 pl-3 pr-8 font-mono text-[12px] font-semibold tabular-nums text-zinc-100 outline-none transition-colors focus:border-emerald-400/50"
+            >
+              {CANDLE_INTERVALS.map((iv) => (
+                <option key={iv} value={iv}>
+                  {iv}
+                </option>
+              ))}
+              <option value="5Y">5Y</option>
+              <option value="ALL">ALL</option>
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+              aria-hidden="true"
+            />
+          </label>
+        </div>
       </div>
 
       {/* Chart type toolbar */}
@@ -419,21 +440,6 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         </span>
         <button
           type="button"
-          onClick={() => setLiquidityOn((v) => !v)}
-          aria-pressed={liquidityOn}
-          aria-label="Toggle per-bar liquidity inside chart bars"
-          title="Liquidity inside each bar — current book depth by price"
-          className={`ml-2 flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[11px] font-bold tabular-nums transition-colors ${
-            liquidityOn
-              ? "border-cyan-400/50 bg-cyan-400/10 text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.25)]"
-              : "border-[var(--of-border)] text-zinc-500 hover:text-zinc-200"
-          }`}
-        >
-          <Layers className="h-4 w-4" aria-hidden="true" />
-          Liquidity
-        </button>
-        <button
-          type="button"
           onClick={() => priceChartRef.current?.timeScale().fitContent()}
           aria-label="Reset chart view"
           title="Reset view — fit all candles"
@@ -447,32 +453,13 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
       <div className="px-2 pt-2">
         <div className="relative min-w-0">
           <div ref={priceContainerRef} className="w-full" />
-          {liquidityOn && (
-            <LiquidityHeatmapOverlay
-              book={book}
-              markPx={row?.markPx ?? 0}
-              candles={candles}
-              priceToY={(px) =>
-                priceSeriesRef.current?.priceToCoordinate(px) ?? null
-              }
-              timeToX={(t) =>
-                priceChartRef.current?.timeScale().timeToCoordinate(t as UTCTimestamp) ?? null
-              }
-              barSpacing={() =>
-                priceChartRef.current?.timeScale().options().barSpacing ?? 6
-              }
-            />
-          )}
         </div>
-        {liquidityOn && (
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-2 pt-1 font-mono text-[10px] tabular-nums text-zinc-500">
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-2 w-2 rounded-[2px] bg-emerald-500" /> Bid depth in bar
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="inline-block h-2 w-2 rounded-[2px] bg-red-500" /> Ask depth in bar
-            </span>
-            <span>Current book depth per bar, by price</span>
+        {(timeframe === "5Y" || timeframe === "ALL") && (
+          <p className="px-2 pt-1 font-mono text-[10px] tabular-nums text-zinc-500">
+            {RANGE_PRESETS[timeframe].note}
+            {historyFrom
+              ? ` · history from ${new Date(historyFrom).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}`
+              : ""}
           </p>
         )}
         <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
