@@ -145,6 +145,7 @@ export default function HomePage() {
         rows={screener.rows}
         activeSector={sector}
         onSelectSector={setSector}
+        onSelectCoin={goAsset}
       />
 
       {/* Screener — rows open the per-asset endpoint */}
