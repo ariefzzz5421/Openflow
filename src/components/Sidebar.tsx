@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import {
+  BarChart3,
   Bitcoin,
-  ChartCandlestick,
   Gem,
   LayoutGrid,
   Loader2,
@@ -13,20 +13,22 @@ import {
   Search,
   Star,
   TrendingUp,
-  UserSearch,
+  Wallet,
   X,
 } from "lucide-react";
 import { fmtUsd } from "@/lib/hyperliquid";
+import { SCANNER_QUICK_PICKS } from "@/lib/scanner-wallets";
 import type { SectorKey } from "@/components/SectorOpenInterestChart";
 
 export type HomeView = "markets" | "watchlist";
 
 interface ProfileResult {
-  source?: string;
   address?: string;
-  handle?: string;
   accountValue?: number;
   totalMarginUsed?: number;
+  dangerScore?: number;
+  badge?: string;
+  status?: string | null;
   positions?: {
     coin: string;
     side: string;
@@ -34,28 +36,35 @@ interface ProfileResult {
     leverage: number | null;
     unrealizedPnl: number;
   }[];
-  profile?: Record<string, unknown>;
   error?: string;
 }
+
+const BADGE_STYLES: Record<string, string> = {
+  SAFE: "bg-emerald-400/10 text-emerald-300 ring-emerald-400/40",
+  "LOW RISK": "bg-emerald-400/10 text-emerald-300 ring-emerald-400/40",
+  MODERATE: "bg-amber-400/10 text-amber-300 ring-amber-400/40",
+  "HIGH FOMO": "bg-orange-400/10 text-orange-300 ring-orange-400/40",
+  "REKT IMMINENT": "bg-red-400/10 text-red-300 ring-red-400/50",
+};
 
 function ProfileSearch({ collapsed }: { collapsed: boolean }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ProfileResult | null>(null);
 
-  const search = async () => {
-    if (!q.trim() || busy) return;
+  const search = async (address: string) => {
+    const target = address.trim();
+    if (!target || busy) return;
+    setQ(target);
     setBusy(true);
     setResult(null);
     try {
-      const res = await fetch("/api/profile-search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ q: q.trim() }),
-      });
+      const res = await fetch(
+        `/api/scanner/wallet?address=${encodeURIComponent(target)}`,
+      );
       setResult((await res.json()) as ProfileResult);
     } catch {
-      setResult({ error: "Profile search failed — network error" });
+      setResult({ error: "Wallet scan failed — network error" });
     } finally {
       setBusy(false);
     }
@@ -65,35 +74,47 @@ function ProfileSearch({ collapsed }: { collapsed: boolean }) {
   return (
     <div className="min-w-0 px-3 pb-3">
       <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-        <UserSearch className="h-3.5 w-3.5" aria-hidden="true" /> Profile Search
+        <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> Profile Search
       </p>
       <div className="mt-2 flex min-w-0 gap-1.5">
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && void search()}
-          placeholder="@handle or 0x wallet"
-          aria-label="Search trader profile by FOMO handle or wallet"
+          onKeyDown={(e) => e.key === "Enter" && void search(q)}
+          placeholder="Search 0x wallet address..."
+          aria-label="Search Hyperliquid wallet address"
+          spellCheck={false}
+          autoComplete="off"
           className="min-w-0 flex-1 rounded-lg border border-[var(--of-border)] bg-[var(--of-surface)] px-2.5 py-1.5 font-mono text-[11px] text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-emerald-400/50"
         />
         <button
           type="button"
-          onClick={() => void search()}
+          onClick={() => void search(q)}
           disabled={busy}
-          aria-label="Search profile"
+          aria-label="Scan wallet"
           className="shrink-0 rounded-lg bg-emerald-500/90 p-2 text-white transition-colors hover:bg-emerald-400 disabled:opacity-50"
         >
           {busy ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
           ) : (
-            <Search className="h-3.5 w-3.5" aria-hidden="true" />
+            <Search className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           )}
         </button>
       </div>
-      <p className="mt-1.5 text-[10px] leading-snug text-zinc-600">
-        FOMO has no official public API — handles use the unofficial FOMO API
-        when a server key is set; 0x wallets read live Hyperliquid data.
-      </p>
+      <div className="mt-2 flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="Sample traders">
+        {SCANNER_QUICK_PICKS.map((pick) => (
+          <button
+            key={pick.label}
+            type="button"
+            title={`${pick.blurb} · ${pick.address}`}
+            disabled={busy}
+            onClick={() => void search(pick.address)}
+            className="rounded-full border border-[var(--of-border)] bg-[var(--of-surface)] px-2 py-1 font-mono text-[10px] font-semibold text-zinc-400 transition-colors hover:border-emerald-400/40 hover:text-emerald-300 disabled:opacity-50"
+          >
+            {pick.label}
+          </button>
+        ))}
+      </div>
       {result && (
         <div className="mt-2 min-w-0 rounded-lg border border-[var(--of-border)] bg-[var(--of-surface)] p-2.5">
           {result.error ? (
@@ -101,40 +122,55 @@ function ProfileSearch({ collapsed }: { collapsed: boolean }) {
           ) : (
             <>
               <p className="truncate font-mono text-[10px] uppercase tracking-wider text-zinc-500">
-                {result.source}
+                Hyperliquid · live
               </p>
               <p className="mt-1 truncate font-mono text-[11px] font-bold text-zinc-100">
-                {result.handle ? `@${result.handle}` : result.address}
+                {result.address}
               </p>
+              {typeof result.dangerScore === "number" && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wider ring-1 ${BADGE_STYLES[result.badge ?? ""] ?? BADGE_STYLES.MODERATE}`}
+                  >
+                    {result.badge}
+                  </span>
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-zinc-200">
+                    Danger {result.dangerScore}/100
+                  </span>
+                </p>
+              )}
               {typeof result.accountValue === "number" && (
                 <p className="mt-1 font-mono text-[11px] tabular-nums text-zinc-400">
                   Account {fmtUsd(result.accountValue)} · Margin{" "}
                   {fmtUsd(result.totalMarginUsed ?? 0)}
                 </p>
               )}
-              {result.positions && result.positions.length > 0 ? (
+              {result.status ? (
+                <p className="mt-1 text-[11px] font-semibold text-emerald-300">
+                  {result.status}
+                </p>
+              ) : result.positions && result.positions.length > 0 ? (
                 <ul className="mt-1.5 flex flex-col gap-1">
-                  {result.positions.map((p) => (
+                  {result.positions.slice(0, 6).map((pos) => (
                     <li
-                      key={p.coin}
+                      key={pos.coin}
                       className="flex min-w-0 items-center justify-between gap-2 font-mono text-[11px] tabular-nums"
                     >
-                      <span className={p.side === "LONG" ? "text-emerald-400" : "text-red-400"}>
-                        {p.side} {p.coin}
-                        {p.leverage ? ` ${p.leverage}x` : ""}
+                      <span className={pos.side === "LONG" ? "text-emerald-400" : "text-red-400"}>
+                        {pos.side}{" "}
+                        {pos.coin.includes(":") ? pos.coin.split(":").slice(1).join(":") : pos.coin}
+                        {pos.leverage ? ` ${pos.leverage}x` : ""}
                       </span>
-                      <span className="text-zinc-300">{fmtUsd(p.sizeUsd)}</span>
+                      <span className="text-zinc-300">{fmtUsd(pos.sizeUsd)}</span>
                     </li>
                   ))}
+                  {result.positions.length > 6 && (
+                    <li className="font-mono text-[10px] text-zinc-500">
+                      +{result.positions.length - 6} more positions
+                    </li>
+                  )}
                 </ul>
-              ) : result.positions ? (
-                <p className="mt-1 text-[11px] text-zinc-500">No open perp positions.</p>
               ) : null}
-              {result.profile && (
-                <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] text-zinc-400">
-                  {JSON.stringify(result.profile, null, 1).slice(0, 1200)}
-                </pre>
-              )}
             </>
           )}
         </div>
@@ -143,11 +179,11 @@ function ProfileSearch({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-const SECTOR_LINKS: { key: SectorKey | null; label: string; Icon: typeof Bitcoin; color: string }[] = [
-  { key: null, label: "All Sectors", Icon: LayoutGrid, color: "#a1a1aa" },
-  { key: "crypto", label: "Crypto", Icon: Bitcoin, color: "#10B981" },
-  { key: "stocks", label: "Stocks & Indices", Icon: TrendingUp, color: "#3B82F6" },
-  { key: "commodities", label: "Commodities", Icon: Gem, color: "#F59E0B" },
+const SECTOR_LINKS: { key: SectorKey | null; label: string; Icon: typeof Bitcoin }[] = [
+  { key: null, label: "All Sectors", Icon: LayoutGrid },
+  { key: "crypto", label: "Crypto", Icon: Bitcoin },
+  { key: "stocks", label: "Stocks & Indices", Icon: TrendingUp },
+  { key: "commodities", label: "Commodities", Icon: Gem },
 ];
 
 export default function Sidebar({
@@ -175,7 +211,6 @@ export default function Sidebar({
     Icon: typeof Star,
     label: string,
     badge?: number,
-    color?: string,
   ) => (
     <button
       type="button"
@@ -192,8 +227,8 @@ export default function Sidebar({
       } ${collapsed ? "justify-center px-0" : ""}`}
     >
       <Icon
-        className="h-4 w-4 shrink-0"
-        style={color ? { color } : undefined}
+        className={`h-[18px] w-[18px] shrink-0 ${active ? "text-emerald-400" : "text-zinc-500"}`}
+        strokeWidth={1.75}
         aria-hidden="true"
       />
       {!collapsed && <span className="truncate">{label}</span>}
@@ -208,7 +243,7 @@ export default function Sidebar({
   const body = (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-3">
       <nav aria-label="Primary" className="flex flex-col gap-1 px-3">
-        {navBtn(view === "markets", () => onView("markets"), ChartCandlestick, "Markets")}
+        {navBtn(view === "markets", () => onView("markets"), BarChart3, "Markets")}
         {navBtn(view === "watchlist", () => onView("watchlist"), Star, "Watchlist", watchlistCount)}
         {navBtn(false, () => { window.location.href = "/asset/BTC"; }, Radar, "Danger Scanner")}
       </nav>
@@ -219,7 +254,7 @@ export default function Sidebar({
       )}
       <nav aria-label="Sectors" className="flex flex-col gap-1 px-3">
         {SECTOR_LINKS.map((s) =>
-          navBtn(sector === s.key && view === "markets", () => { onSector(s.key); onView("markets"); }, s.Icon, s.label, undefined, s.color),
+          navBtn(sector === s.key && view === "markets", () => { onSector(s.key); onView("markets"); }, s.Icon, s.label),
         )}
       </nav>
       <div className="mt-4 border-t border-[var(--of-border)] pt-3">
@@ -250,9 +285,9 @@ export default function Sidebar({
             className="rounded-lg border border-[var(--of-border)] p-1.5 text-zinc-500 transition-colors hover:text-zinc-100"
           >
             {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             ) : (
-              <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
+              <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             )}
           </button>
         </div>
@@ -279,7 +314,7 @@ export default function Sidebar({
                 aria-label="Close menu"
                 className="rounded-lg border border-[var(--of-border)] p-1.5 text-zinc-400"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
             {body}

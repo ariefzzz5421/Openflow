@@ -222,16 +222,16 @@ input[type="number"] {
 @keyframes war-orb-r {
   0% { transform: translate(0,0) scale(0.6); opacity: 0; }
   14% { opacity: 1; }
-  55% { transform: translate(150px,-26px) scale(1.1); opacity: 1; }
-  92% { transform: translate(296px,18px) scale(1.5); opacity: 0.95; }
-  100% { transform: translate(306px,22px) scale(0.3); opacity: 0; }
+  55% { transform: translate(118px,-24px) scale(1.1); opacity: 1; }
+  92% { transform: translate(228px,16px) scale(1.4); opacity: 0.95; }
+  100% { transform: translate(238px,20px) scale(0.3); opacity: 0; }
 }
 @keyframes war-orb-l {
   0% { transform: translate(0,0) scale(0.6); opacity: 0; }
   14% { opacity: 1; }
-  55% { transform: translate(-150px,-26px) scale(1.1); opacity: 1; }
-  92% { transform: translate(-296px,18px) scale(1.5); opacity: 0.95; }
-  100% { transform: translate(-306px,22px) scale(0.3); opacity: 0; }
+  55% { transform: translate(-118px,-24px) scale(1.1); opacity: 1; }
+  92% { transform: translate(-228px,16px) scale(1.4); opacity: 0.95; }
+  100% { transform: translate(-238px,20px) scale(0.3); opacity: 0; }
 }
 .war-orb-r { animation: war-orb-r 2.3s ease-in infinite; will-change: transform, opacity; }
 .war-orb-l { animation: war-orb-l 2.3s ease-in infinite; will-change: transform, opacity; }
@@ -250,8 +250,16 @@ input[type="number"] {
   100% { transform: translateY(-30px); opacity: 0; }
 }
 .war-float { animation: war-float-up 2.2s ease-out infinite; will-change: transform, opacity; }
+/* Pixel minion 2-frame run cycle + hit sparks */
+@keyframes war-frame-a { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+@keyframes war-frame-b { 0%,49% { opacity: 0; } 50%,100% { opacity: 1; } }
+.war-frame-a { animation: war-frame-a 0.36s steps(1) infinite; }
+.war-frame-b { animation: war-frame-b 0.36s steps(1) infinite; }
+@keyframes war-sparks-pulse { 0%,100% { transform: scale(0.8); opacity: 0.55; } 50% { transform: scale(1.25); opacity: 1; } }
+.war-sparks { transform-origin: 0 153px; animation: war-sparks-pulse 0.7s steps(2) infinite; will-change: transform, opacity; }
 .war-paused *, .war-paused *::before, .war-paused *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
+  .war-frame-b { opacity: 0; }
   .war-minion-l, .war-minion-r, .war-slash, .war-witch, .war-orb-r, .war-orb-l,
-  .war-core, .war-dome, .war-clash, .war-clash-ring, .war-float { animation: none !important; }
+  .war-core, .war-dome, .war-clash, .war-clash-ring, .war-float, .war-frame-a, .war-frame-b, .war-sparks { animation: none !important; }
 }

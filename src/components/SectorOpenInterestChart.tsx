@@ -310,7 +310,7 @@ export default function SectorOpenInterestChart({
             const max = Math.max(1, ...arr.map((b) => b.oi));
             return (
               <div key={bar.id} className="flex min-w-0 items-center gap-2">
-                <span className="flex w-24 shrink-0 items-center gap-1.5 truncate font-mono text-[11px] font-semibold text-zinc-300 sm:w-32">
+                <span className="flex w-20 shrink-0 items-center gap-1.5 truncate font-mono text-[11px] font-semibold text-zinc-300 sm:w-32">
                   {bar.coin ? <CoinIcon coin={bar.coin} size={16} /> : bar.Icon ? <bar.Icon className="h-4 w-4 shrink-0" style={{ color: bar.color }} aria-hidden="true" /> : null}
                   <span className="truncate">{bar.label}</span>
                 </span>
@@ -319,8 +319,14 @@ export default function SectorOpenInterestChart({
                     transition={{ type: "spring", stiffness: 150, damping: 24, delay: i * 0.04 }}
                     className="h-full rounded" style={{ background: `linear-gradient(90deg, ${bar.color}99, ${bar.color})`, boxShadow: `0 0 12px ${bar.color}55` }} />
                 </div>
-                <span className="w-24 shrink-0 text-right font-mono text-[11px] font-bold tabular-nums text-zinc-100">
-                  {rows.length === 0 ? "—" : mode === "pct" ? `${bar.share.toFixed(1)}%` : fmtUsd(bar.oi)}
+                <span className="flex w-32 shrink-0 items-center justify-end gap-1.5 font-mono text-[11px] tabular-nums sm:w-40 sm:gap-2">
+                  <span className="font-semibold text-zinc-400">
+                    {rows.length === 0 ? "—" : fmtUsd(bar.oi)}
+                  </span>
+                  <span className="h-3.5 w-px shrink-0 bg-zinc-500/40" aria-hidden="true" />
+                  <span className="w-12 text-right font-bold text-zinc-100">
+                    {rows.length === 0 ? "—" : `${bar.share.toFixed(1)}%`}
+                  </span>
                 </span>
               </div>
             );

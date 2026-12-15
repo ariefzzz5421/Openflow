@@ -15,10 +15,12 @@ import {
   type PerpPosition,
   type WalletSnapshot,
 } from "@/lib/perp-scanner";
+import { SCANNER_QUICK_PICKS } from "@/lib/scanner-wallets";
 
 /**
  * Perp Position & FOMO Risk Scanner. Paste any 0x wallet to score its
- * live Hyperliquid perp positions (via /api/perp-scanner), or click a
+ * live Hyperliquid perp positions (via /api/scanner/wallet), click a
+ * verified-active sample trader quick-pick, or click a
  * clearly-labeled SAMPLE profile to see the scoring on demo data.
  * Sample profiles are synthetic — never presented as real whales.
  */
@@ -211,8 +213,9 @@ export default function PerpDangerScanner({
     setWallet(sample.build(rows, row));
   };
 
-  const scan = async () => {
-    const address = input.trim();
+  const scan = async (override?: string) => {
+    const address = (override ?? input).trim();
+    if (override) setInput(override);
     if (!ADDRESS_RE.test(address)) {
       setError("Enter a valid wallet address: 0x + 40 hex characters.");
       return;
@@ -221,18 +224,18 @@ export default function PerpDangerScanner({
     setError(null);
     setPreviewOpen(false);
     try {
-      const res = await fetch("/api/perp-scanner", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user: address }),
-      });
+      const res = await fetch(
+        `/api/scanner/wallet?address=${encodeURIComponent(address)}`,
+      );
       const data = (await res.json()) as {
         error?: string;
         rateLimited?: boolean;
         address?: string;
         accountValue?: number;
         totalMarginUsed?: number;
-        positions?: Omit<PerpPosition, "fundingPct" | "high24h" | "low24h">[];
+        positions?: (Omit<PerpPosition, "high24h" | "low24h"> & {
+          change24hPct?: number | null;
+        })[];
       };
       if (!res.ok || data.error) {
         throw new Error(
@@ -258,7 +261,7 @@ export default function PerpDangerScanner({
           }
           return {
             ...p,
-            fundingPct: market ? market.fundingPct : null,
+            fundingPct: p.fundingPct ?? (market ? market.fundingPct : null),
             high24h,
             low24h,
           };
@@ -287,8 +290,7 @@ export default function PerpDangerScanner({
       </h3>
       <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
         Score any Hyperliquid wallet&apos;s open perp positions: liquidation
-        distance 40% · leverage &amp; margin 25% · FOMO entry 20% ·
-        concentration &amp; funding 15%.
+        distance 45% · margin &amp; leverage 35% · FOMO chase entry 20%.
       </p>
 
       {/* Search + live preview */}
@@ -314,7 +316,7 @@ export default function PerpDangerScanner({
               onKeyDown={(e) => {
                 if (e.key === "Enter") void scan();
               }}
-              placeholder="0x… wallet address"
+              placeholder="Search 0x wallet address..."
               spellCheck={false}
               autoComplete="off"
               className="w-full min-w-0 rounded-lg border border-[var(--of-border)] bg-[var(--of-bg)] py-2.5 pl-9 pr-3 font-mono text-[12px] tabular-nums text-zinc-100 outline-none transition-colors placeholder:text-zinc-600 focus:border-orange-400/50"
@@ -328,6 +330,24 @@ export default function PerpDangerScanner({
           >
             {loading ? "Scanning…" : "Scan"}
           </button>
+        </div>
+
+        <div className="mt-2 flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="Sample traders">
+          {SCANNER_QUICK_PICKS.map((pick) => (
+            <button
+              key={pick.label}
+              type="button"
+              title={`${pick.blurb} · ${pick.address}`}
+              disabled={loading}
+              onClick={() => void scan(pick.address)}
+              className="rounded-full border border-[var(--of-border)] bg-[var(--of-surface-2)] px-2.5 py-1 font-mono text-[10.5px] font-semibold text-zinc-400 transition-colors hover:border-orange-400/40 hover:text-orange-300 disabled:opacity-50"
+            >
+              {pick.label}
+            </button>
+          ))}
+          <span className="self-center font-mono text-[10px] text-zinc-600">
+            sample traders · live data
+          </span>
         </div>
 
         <AnimatePresence>
@@ -445,8 +465,11 @@ export default function PerpDangerScanner({
           )}
 
           {result.positions.length === 0 ? (
-            <p className="mt-3 rounded-xl border border-[var(--of-border)] bg-[var(--of-surface-2)] px-4 py-6 text-center text-[13px] text-zinc-400">
-              No open perp positions on this wallet — nothing to score.
+            <p className="mt-3 rounded-xl border border-emerald-400/30 bg-emerald-400/[0.06] px-4 py-6 text-center text-[13px] font-semibold text-emerald-300">
+              No Active Perp Positions · Safe (Score 0/100)
+              <span className="mt-1 block font-mono text-[11px] font-normal tabular-nums text-zinc-400">
+                Account balance {fmtUsd(wallet.accountValue)}
+              </span>
             </p>
           ) : (
             <div className="mt-3 flex min-w-0 flex-col gap-3">

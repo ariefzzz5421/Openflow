@@ -2,10 +2,11 @@
  * FOMO & Perp Position Danger Scanner scoring.
  *
  * Deterministic 0–100 danger score per position, weighted:
- *   40% liquidation distance (liquidationPx vs markPx)
- *   25% effective leverage + margin usage (marginUsed / accountValue)
- *   20% FOMO entry (entryPx near the 24h high for longs / low for shorts)
- *   15% capital concentration + funding burden
+ *   45% liquidation distance (liquidationPx vs markPx)
+ *   35% margin usage + effective leverage (marginUsed / accountValue,
+ *       capital concentration and funding burden folded in)
+ *   20% FOMO chase entry (entryPx near the 24h high for longs / low
+ *       for shorts)
  * Overall wallet score = 60% worst position + 40% notional-weighted
  * average, so one position near liquidation cannot hide behind others.
  */
@@ -63,7 +64,7 @@ export function scorePosition(
 ): PositionScore {
   const warnings: string[] = [];
 
-  /* 40% — liquidation distance */
+  /* 45% — liquidation distance */
   let liqDistancePct: number | null = null;
   let liqScore = 35; // unknown liquidation price: neutral-cautious
   let liqDetail = "Liquidation price not reported";
@@ -78,7 +79,7 @@ export function scorePosition(
     }
   }
 
-  /* 25% — leverage + margin usage */
+  /* 35% — margin usage + leverage (concentration/funding folded in below) */
   const marginRatio =
     wallet.accountValue > 0 ? p.marginUsed / wallet.accountValue : 0;
   const levScore = clamp(
@@ -114,7 +115,7 @@ export function scorePosition(
     }
   }
 
-  /* 15% — concentration + funding burden */
+  /* concentration + funding burden, folded into the margin factor */
   const concentration =
     wallet.totalNotionalUsd > 0 ? p.sizeUsd / wallet.totalNotionalUsd : 0;
   const fundingBurden =
@@ -129,11 +130,16 @@ export function scorePosition(
     warnings.push(`${p.coin} concentrates ${(concentration * 100).toFixed(0)}% of the wallet's notional.`);
   }
 
+  const marginScore = clamp(levScore * 0.75 + concScore * 0.25);
   const factors = [
-    { label: "Liquidation distance", points: liqScore, weight: 40, detail: liqDetail },
-    { label: "Leverage & margin", points: levScore, weight: 25, detail: levDetail },
-    { label: "FOMO entry", points: fomoScore, weight: 20, detail: fomoDetail },
-    { label: "Concentration & funding", points: concScore, weight: 15, detail: concDetail },
+    { label: "Liquidation distance", points: liqScore, weight: 45, detail: liqDetail },
+    {
+      label: "Margin & leverage",
+      points: marginScore,
+      weight: 35,
+      detail: `${levDetail} · ${concDetail}`,
+    },
+    { label: "FOMO chase entry", points: fomoScore, weight: 20, detail: fomoDetail },
   ];
   const score = Math.round(
     factors.reduce((acc, f) => acc + (f.points * f.weight) / 100, 0),

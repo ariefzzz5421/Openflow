@@ -5,21 +5,198 @@ import { motion } from "motion/react";
 import { fmtUsd, type HlL2Book } from "@/lib/hyperliquid";
 
 /**
- * Orderbook War Arena: a 2D SVG battlefield above the value blocks,
- * driven by live bid vs ask depth. Minions charge the frontline,
- * witches lob energy orbs when medium/large levels (>= $25K) appear,
- * and a whale titan shield dome guards any side holding a > $100K wall.
- * Entity count is capped (<= 16) and animation is CSS transform/opacity
- * only, paused offscreen and under prefers-reduced-motion.
+ * Orderbook War Arena — Dark 2.5D Isometric Pixel-Art battlefield above
+ * the value blocks, driven by live bid vs ask depth.
+ *
+ * Characters are true 16-bit pixel sprites: string-matrix grids rendered
+ * as <rect shapeRendering="crispEdges"> runs (no circles, ellipses or
+ * smooth curves). Pixel Fortress + Crystal Core guard each end, a Whale
+ * Golem (24x24) represents each side's largest wall with a retro
+ * liquidity bar, Minion Knights (14x14, 2-frame run) charge the
+ * frontline, and Witches (16x18) lob pixel orbs when medium/large
+ * levels (>= $25K) are present. The spread frontline springs with the
+ * Bid% vs Ask% ratio; floating combat numbers come from the nearest
+ * level on each side. Max 14 active entities, transform/opacity only,
+ * paused offscreen and under prefers-reduced-motion. The arena stays
+ * dark terminal (#07090C) in both themes for readability.
  */
 
 const BID = "#10B981";
 const ASK = "#EF4444";
 const VIEW_KEY = "openflow-war-view";
 
+/* ------------------------------------------------------------------ */
+/* Pixel sprites (string matrices; '.' = transparent)                  */
+/* Palette chars: K outline · P primary · D dark shade · L light       */
+/* S steel/skin · W weapon · G gold · E eye · C crystal                */
+/* ------------------------------------------------------------------ */
+
+const FORTRESS = [
+  ".......KK.......",
+  "......KCCK......",
+  ".....KCLLCK.....",
+  ".....KCPPK......",
+  "......KPPK......",
+  ".......KK.......",
+  "..KK..KPPK..KK..",
+  ".KDDK.KPPK.KDDK.",
+  ".KDDKKKPPKKKDDK.",
+  ".KDDDDDDDDDDDDK.",
+  "..KDKDKDKDKDK...",
+  "..KDDDDDDDDDDK..",
+  "..KDWWDDDDWWK...",
+  "..KDDDDDDDDDDK..",
+  "..KDDDKKKKDDDK..",
+  "..KDDDK..KDDDK..",
+  "..KDDDK..KDDDK..",
+  ".KKDDDK..KDDDKK.",
+  ".KDDDDK..KDDDDK.",
+  "KKKKKKK..KKKKKKK",
+];
+
+const GOLEM = [
+  "........KKKKKKKK........",
+  "......KKPPPPPPPPKK......",
+  ".....KPPPPPPPPPPPPK.....",
+  "....KPPPKKEEKKEEKPPPK...",
+  "....KPPPPPPPPPPPPPPK....",
+  "...KKPPPPKKKKKKPPPPKK...",
+  "..KDDKPPKPPPPPPKPPKDDK..",
+  "..KDDKKPKPPGGPPKPKKDDK..",
+  "..KDDK.KPPPPPPPPK.KDDK..",
+  "..KDDK.KPPPPPPPPK.KDDK..",
+  "..KSSK.KPPPPPPPPK.KSSK..",
+  "..KSSK.KDDPPPPDDK.KSSK..",
+  "...KK..KDDPPPPDDK..KK...",
+  ".......KDDDDDDDDK.......",
+  "......KDDDKKKKDDDK......",
+  "......KDDDK..KDDDK......",
+  ".....KDDDK....KDDDK.....",
+  ".....KDDK......KDDK.....",
+  "....KDDDK......KDDDK....",
+  "....KDDK........KDDK....",
+  "...KKKKK........KKKKK...",
+  "...KDDDK........KDDDK...",
+  "..KKKKKKK......KKKKKKK..",
+  ".KKKKKKKK......KKKKKKKK.",
+];
+
+const MINION_A = [
+  "....KKKKKK....",
+  "...KPPPPPPK...",
+  "..KPPPPPPPPK..",
+  "..KPKKEEKPPK..",
+  "..KPPPPPPPPK..",
+  "...KSSSSSSK...",
+  "..KPPPPPPPPK..",
+  ".KPPPGPPPPPKW.",
+  ".KPPPPPPPPKW..",
+  "..KPPPPPPK.W..",
+  "..KDDKKDDK....",
+  "..KDK..KDK....",
+  ".KDK....KDK...",
+  ".KK......KK...",
+];
+
+const MINION_B = [
+  "....KKKKKK....",
+  "...KPPPPPPK...",
+  "..KPPPPPPPPK..",
+  "..KPKKEEKPPK..",
+  "..KPPPPPPPPK..",
+  "...KSSSSSSK...",
+  "..KPPPPPPPPK..",
+  ".KPPPGPPPPK.W.",
+  ".KPPPPPPPPKW..",
+  "..KPPPPPPKW...",
+  "..KDDKKDDK....",
+  "...KDKKDK.....",
+  "....KDK.......",
+  "...KK.KK......",
+];
+
+const WITCH = [
+  ".......KK.......",
+  "......KPPK......",
+  ".....KPPPK......",
+  "....KPPPPK......",
+  "...KPPPPPPK.....",
+  "..KKKKKKKKKK..W.",
+  "....KSSSSK...KW.",
+  "....KSEESK..KCW.",
+  ".....KSSK..KCCW.",
+  "...KKPPPPKK.KW..",
+  "..KPPPPPPPPK.W..",
+  "..KPPPGPPPPK....",
+  "..KPPPPPPPPK....",
+  ".KPPPPPPPPPPK...",
+  ".KPPPPPPPPPPK...",
+  "..KPPPPPPPPK....",
+  "...KPPPPPPK.....",
+  "....KKKKKK......",
+];
+
+const ORB = [".KKK.", "KCCCK", "KCLCK", "KCCCK", ".KKK."];
+
+function paletteFor(primary: string): Record<string, string> {
+  return {
+    K: "#0a0f16",
+    P: primary,
+    D: primary === BID ? "#065f46" : "#7f1d1d",
+    L: primary === BID ? "#6ee7b7" : "#fca5a5",
+    S: "#cbd5e1",
+    W: "#e2e8f0",
+    G: "#fbbf24",
+    E: "#ffffff",
+    C: primary === BID ? "#34d399" : "#f87171",
+  };
+}
+
+/** Matrix pixel renderer: horizontal runs of equal chars become one rect. */
+function PixelSprite({
+  rows,
+  primary,
+  px,
+}: {
+  rows: string[];
+  primary: string;
+  px: number;
+}) {
+  const palette = paletteFor(primary);
+  const rects: React.ReactNode[] = [];
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x];
+      if (ch === ".") {
+        x += 1;
+        continue;
+      }
+      let end = x + 1;
+      while (end < row.length && row[end] === ch) end += 1;
+      rects.push(
+        <rect
+          key={`${y}-${x}`}
+          x={x * px}
+          y={y * px}
+          width={(end - x) * px}
+          height={px}
+          fill={palette[ch] ?? primary}
+          shapeRendering="crispEdges"
+        />,
+      );
+      x = end;
+    }
+  });
+  return <g aria-hidden="true">{rects}</g>;
+}
+
+/* ------------------------------------------------------------------ */
+
 interface Side {
   usd: number;
   maxLevelUsd: number;
+  nearestUsd: number;
   bigLevels: number; // levels >= $25K
 }
 
@@ -27,69 +204,119 @@ function sideStats(levels: { px: string; sz: string }[]): Side {
   let usd = 0;
   let maxLevelUsd = 0;
   let bigLevels = 0;
-  for (const l of levels) {
+  levels.forEach((l, i) => {
     const v = parseFloat(l.px) * parseFloat(l.sz);
-    if (!Number.isFinite(v)) continue;
+    if (!Number.isFinite(v)) return;
     usd += v;
     if (v > maxLevelUsd) maxLevelUsd = v;
     if (v >= 25_000) bigLevels += 1;
-  }
-  return { usd, maxLevelUsd, bigLevels };
+    void i;
+  });
+  const nearest = levels[0]
+    ? parseFloat(levels[0].px) * parseFloat(levels[0].sz)
+    : 0;
+  return {
+    usd,
+    maxLevelUsd,
+    nearestUsd: Number.isFinite(nearest) ? nearest : 0,
+    bigLevels,
+  };
 }
 
-function Minion({ color, flip, delay, lane }: { color: string; flip?: boolean; delay: number; lane: number }) {
+function MinionKnight({
+  color,
+  flip,
+  delay,
+}: {
+  color: string;
+  flip?: boolean;
+  delay: number;
+}) {
   return (
     <g
       className={flip ? "war-minion-r" : "war-minion-l"}
       style={{ animationDelay: `${delay}s` }}
-      transform={`translate(0 ${lane})`}
       aria-hidden="true"
     >
       <g transform={flip ? "scale(-1 1)" : undefined}>
-        {/* hood/helm body */}
-        <path d="M0 -14 L7 -4 L6 6 L-6 6 L-7 -4 Z" fill={color} opacity="0.92" />
-        <circle cx="0" cy="-9" r="4.4" fill="#0B0F14" opacity="0.55" />
-        <circle cx="-1.6" cy="-9" r="1" fill="#fff" />
-        <circle cx="1.8" cy="-9" r="1" fill="#fff" />
-        {/* sword arm, slashing */}
-        <g className="war-slash" style={{ animationDelay: `${delay}s` }}>
-          <line x1="5" y1="-2" x2="13" y2="-9" stroke="#e4e4e7" strokeWidth="2" strokeLinecap="round" />
+        <g className="war-frame-a" style={{ animationDelay: `${delay}s` }}>
+          <g transform="translate(-17.5 -35)">
+            <PixelSprite rows={MINION_A} primary={color} px={2.5} />
+          </g>
         </g>
-        {/* legs */}
-        <line x1="-3" y1="6" x2="-5" y2="12" stroke={color} strokeWidth="2.6" strokeLinecap="round" />
-        <line x1="3" y1="6" x2="5" y2="12" stroke={color} strokeWidth="2.6" strokeLinecap="round" />
+        <g className="war-frame-b" style={{ animationDelay: `${delay}s` }}>
+          <g transform="translate(-17.5 -35)">
+            <PixelSprite rows={MINION_B} primary={color} px={2.5} />
+          </g>
+        </g>
       </g>
     </g>
   );
 }
 
-function Witch({ color, flip, delay, y }: { color: string; flip?: boolean; delay: number; y: number }) {
+function WitchUnit({
+  color,
+  flip,
+  delay,
+}: {
+  color: string;
+  flip?: boolean;
+  delay: number;
+}) {
   return (
-    <g className="war-witch" style={{ animationDelay: `${delay}s` }} transform={`translate(0 ${y})`} aria-hidden="true">
+    <g className="war-witch" style={{ animationDelay: `${delay}s` }} aria-hidden="true">
       <g transform={flip ? "scale(-1 1)" : undefined}>
-        {/* robe */}
-        <path d="M0 -10 L8 12 L-8 12 Z" fill={color} opacity="0.85" />
-        {/* pointed hat */}
-        <path d="M-7 -10 L2 -26 L7 -10 Z" fill={color} />
-        <ellipse cx="0" cy="-10" rx="9" ry="2.2" fill={color} opacity="0.8" />
-        <circle cx="0" cy="-6" r="3.6" fill="#fde68a" opacity="0.9" />
-        {/* staff with glowing orb */}
-        <line x1="7" y1="8" x2="12" y2="-14" stroke="#a1a1aa" strokeWidth="1.8" strokeLinecap="round" />
-        <circle cx="12.5" cy="-16" r="3.4" fill={color} className="war-orb-glow" />
+        <g transform="translate(-20 -45)">
+          <PixelSprite rows={WITCH} primary={color} px={2.5} />
+        </g>
       </g>
     </g>
   );
 }
 
-function CrystalCore({ color, flip, shieldPct }: { color: string; flip?: boolean; shieldPct: number }) {
+function WhaleGolem({
+  color,
+  flip,
+  wallUsd,
+  hpPct,
+}: {
+  color: string;
+  flip?: boolean;
+  wallUsd: number;
+  hpPct: number;
+}) {
   return (
-    <g transform={flip ? "scale(-1 1)" : undefined} aria-hidden="true">
-      <path d="M0 -34 L14 -8 L8 26 L-8 26 L-14 -8 Z" fill={color} opacity="0.28" />
-      <path d="M0 -26 L9 -6 L5 20 L-5 20 L-9 -6 Z" fill={color} opacity="0.75" className="war-core" />
-      <path d="M0 -26 L0 20" stroke="#fff" strokeWidth="1" opacity="0.35" />
-      {/* shield energy bar */}
-      <rect x="-18" y="32" width="36" height="4" rx="2" fill="#3f3f46" opacity="0.6" />
-      <rect x="-18" y="32" width={36 * Math.min(1, shieldPct)} height="4" rx="2" fill={color} />
+    <g aria-hidden="true">
+      <g transform={flip ? "scale(-1 1)" : undefined}>
+        <g transform="translate(-36 -72)">
+          <PixelSprite rows={GOLEM} primary={color} px={3} />
+        </g>
+      </g>
+      {/* retro pixel liquidity bar */}
+      <g shapeRendering="crispEdges">
+        <rect x="-30" y="-86" width="60" height="7" fill="#0a0f16" stroke="#334155" strokeWidth="1" />
+        {Array.from({ length: 10 }, (_, i) => (
+          <rect
+            key={i}
+            x={-28 + i * 6}
+            y="-84"
+            width="4"
+            height="3"
+            fill={i < Math.round(hpPct * 10) ? color : "#1e293b"}
+          />
+        ))}
+      </g>
+      <text
+        x="0"
+        y="-92"
+        textAnchor="middle"
+        fill={color}
+        fontSize="11"
+        fontWeight="700"
+        className="font-mono"
+      >
+        {fmtUsd(wallUsd)}
+      </text>
     </g>
   );
 }
@@ -121,7 +348,6 @@ export default function OrderbookWarArena({
     }
   };
 
-  /* Pause animation offscreen. */
   useEffect(() => {
     const el = arenaRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -142,22 +368,24 @@ export default function OrderbookWarArena({
   }, [book]);
 
   const askShare = 100 - bidShare;
-  /* Entity budget: max 16 total. Minions scale with side share. */
-  const bidMinions = Math.max(1, Math.round((bidShare / 100) * 6));
-  const askMinions = Math.max(1, Math.round((askShare / 100) * 6));
-  const bidOrbs = Math.min(2, bids.bigLevels);
-  const askOrbs = Math.min(2, asks.bigLevels);
-  const frontlineX = 60 + (bidShare / 100) * 480; // viewBox 600 wide, cores at edges
+  /* Entity budget: 2 fortresses + 2 golems + 2 witches + <=6 minions
+     + <=2 orbs = max 14 active entities. */
+  const bidMinions = Math.max(1, Math.min(3, Math.round((bidShare / 100) * 5)));
+  const askMinions = Math.max(1, Math.min(3, Math.round((askShare / 100) * 5)));
+  const bidOrbs = bids.bigLevels > 0 ? 1 : 0;
+  const askOrbs = asks.bigLevels > 0 ? 1 : 0;
+  const frontlineX = 90 + (bidShare / 100) * 420; // viewBox 600 wide
+  const wallTotal = bids.maxLevelUsd + asks.maxLevelUsd;
 
   const toggle = (
     <div
-      className="flex shrink-0 rounded-full border border-zinc-500/25 bg-zinc-500/10 p-0.5"
+      className="flex shrink-0 rounded-full border border-[#374151] bg-[#111827]/90 p-0.5"
       role="group"
       aria-label="Order book view"
     >
       {(
         [
-          [true, "War View"],
+          [true, "Pixel War"],
           [false, "Bar Only"],
         ] as const
       ).map(([war, label]) => (
@@ -168,8 +396,8 @@ export default function OrderbookWarArena({
           onClick={() => setView(war)}
           className={`rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider transition-colors ${
             warView === war
-              ? "bg-zinc-100 text-zinc-900"
-              : "text-zinc-400 hover:text-zinc-100"
+              ? "bg-[#e5e7eb] text-[#111827]"
+              : "text-[#9ca3af] hover:text-[#e5e7eb]"
           }`}
         >
           {label}
@@ -182,7 +410,7 @@ export default function OrderbookWarArena({
     return (
       <div className="flex min-w-0 items-center justify-between gap-3 px-4 pt-3">
         <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-          Orderbook War Arena hidden
+          Pixel War Arena hidden
         </span>
         {toggle}
       </div>
@@ -193,13 +421,12 @@ export default function OrderbookWarArena({
     <div className="min-w-0 px-4 pt-3">
       <div
         ref={arenaRef}
-        className={`relative h-48 w-full min-w-0 overflow-hidden rounded-xl border border-[var(--of-border)] bg-[var(--of-arena)] sm:h-56 ${
+        className={`relative h-48 w-full min-w-0 overflow-hidden rounded-xl border border-[#1E293B] bg-[#07090C] sm:h-56 ${
           inView ? "" : "war-paused"
         }`}
         role="img"
-        aria-label={`Orderbook war arena for ${displayName}: bids ${fmtUsd(bids.usd)} (${bidShare.toFixed(0)}%) versus asks ${fmtUsd(asks.usd)} (${askShare.toFixed(0)}%)`}
+        aria-label={`Pixel war arena for ${displayName}: bids ${fmtUsd(bids.usd)} (${bidShare.toFixed(0)}%) versus asks ${fmtUsd(asks.usd)} (${askShare.toFixed(0)}%), largest walls ${fmtUsd(bids.maxLevelUsd)} bid and ${fmtUsd(asks.maxLevelUsd)} ask`}
       >
-        {/* side labels + toggle */}
         <div className="absolute inset-x-0 top-0 z-10 flex min-w-0 items-start justify-between gap-2 p-2.5">
           <span className="font-mono text-[10px] font-bold tabular-nums tracking-wider" style={{ color: BID }}>
             BIDS {fmtUsd(bids.usd)} · {bidShare.toFixed(0)}%
@@ -211,106 +438,147 @@ export default function OrderbookWarArena({
         </div>
 
         <svg viewBox="0 0 600 224" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-          {/* ground grid */}
-          {Array.from({ length: 11 }, (_, i) => (
-            <line key={i} x1={i * 60} y1="176" x2={i * 60 - 30} y2="224" stroke="currentColor" strokeWidth="1" opacity="0.07" className="text-zinc-100" />
-          ))}
-          <line x1="0" y1="176" x2="600" y2="176" stroke="currentColor" strokeWidth="1" opacity="0.14" className="text-zinc-100" />
+          <defs>
+            <radialGradient id="war-glow-bid" cx="0.12" cy="0.75" r="0.55">
+              <stop offset="0%" stopColor={BID} stopOpacity="0.12" />
+              <stop offset="100%" stopColor={BID} stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="war-glow-ask" cx="0.88" cy="0.75" r="0.55">
+              <stop offset="0%" stopColor={ASK} stopOpacity="0.12" />
+              <stop offset="100%" stopColor={ASK} stopOpacity="0" />
+            </radialGradient>
+            <clipPath id="war-floor-clip">
+              <rect x="0" y="150" width="600" height="74" />
+            </clipPath>
+          </defs>
+          <rect x="0" y="0" width="600" height="224" fill="#07090C" />
+          <rect x="0" y="0" width="600" height="224" fill="url(#war-glow-bid)" />
+          <rect x="0" y="0" width="600" height="224" fill="url(#war-glow-ask)" />
+
+          {/* 2.5D isometric tile floor */}
+          <g clipPath="url(#war-floor-clip)" stroke="#161E2E" strokeWidth="1">
+            {Array.from({ length: 16 }, (_, i) => (
+              <line key={`a${i}`} x1={-160 + i * 56} y1="224" x2={-40 + i * 56} y2="150" />
+            ))}
+            {Array.from({ length: 16 }, (_, i) => (
+              <line key={`b${i}`} x1={-40 + i * 56} y1="150" x2={-160 + i * 56 + 240} y2="224" opacity="0.7" />
+            ))}
+            {[150, 166, 184, 204, 224].map((y) => (
+              <line key={y} x1="0" y1={y} x2="600" y2={y} />
+            ))}
+          </g>
+          <line x1="0" y1="150" x2="600" y2="150" stroke="#1E293B" strokeWidth="1" />
+
           {/* territory tint follows the frontline */}
           <motion.rect
             initial={false}
             animate={{ width: frontlineX }}
             transition={{ type: "spring", stiffness: 90, damping: 20 }}
-            x="0" y="0" height="224" fill={BID} opacity="0.055"
+            x="0" y="150" height="74" fill={BID} opacity="0.05"
           />
           <motion.rect
             initial={false}
             animate={{ x: frontlineX, width: 600 - frontlineX }}
             transition={{ type: "spring", stiffness: 90, damping: 20 }}
-            y="0" height="224" fill={ASK} opacity="0.055"
+            y="150" height="74" fill={ASK} opacity="0.05"
           />
 
-          {/* crystal cores */}
-          <g transform="translate(42 118)">
-            <CrystalCore color={BID} shieldPct={bidShare / 100} />
+          {/* pixel fortresses + crystal cores */}
+          <g transform="translate(14 96)">
+            <PixelSprite rows={FORTRESS} primary={BID} px={3.4} />
           </g>
-          <g transform="translate(558 118)">
-            <CrystalCore color={ASK} flip shieldPct={askShare / 100} />
+          <g transform="translate(586 96) scale(-1 1)">
+            <PixelSprite rows={FORTRESS} primary={ASK} px={3.4} />
           </g>
 
-          {/* whale titan shield domes */}
-          {bids.maxLevelUsd > 100_000 && (
-            <g aria-hidden="true">
-              <path d="M78 176 A52 52 0 0 1 182 176" fill={BID} opacity="0.1" stroke={BID} strokeWidth="1.6" strokeDasharray="5 4" className="war-dome" />
-              <text x="130" y="112" textAnchor="middle" fill={BID} fontSize="11" fontWeight="700" className="font-mono">
-                {fmtUsd(bids.maxLevelUsd)}
-              </text>
+          {/* whale golems guarding the largest walls */}
+          {bids.maxLevelUsd > 0 && (
+            <g transform="translate(118 178)">
+              <WhaleGolem
+                color={BID}
+                wallUsd={bids.maxLevelUsd}
+                hpPct={wallTotal > 0 ? bids.maxLevelUsd / wallTotal : 0.5}
+              />
             </g>
           )}
-          {asks.maxLevelUsd > 100_000 && (
-            <g aria-hidden="true">
-              <path d="M418 176 A52 52 0 0 1 522 176" fill={ASK} opacity="0.1" stroke={ASK} strokeWidth="1.6" strokeDasharray="5 4" className="war-dome" />
-              <text x="470" y="112" textAnchor="middle" fill={ASK} fontSize="11" fontWeight="700" className="font-mono">
-                {fmtUsd(asks.maxLevelUsd)}
-              </text>
+          {asks.maxLevelUsd > 0 && (
+            <g transform="translate(482 178)">
+              <WhaleGolem
+                color={ASK}
+                flip
+                wallUsd={asks.maxLevelUsd}
+                hpPct={wallTotal > 0 ? asks.maxLevelUsd / wallTotal : 0.5}
+              />
             </g>
           )}
 
-          {/* witches behind the frontline */}
-          <g transform="translate(118 92)">
-            <Witch color={BID} delay={0} y={0} />
+          {/* witches floating behind the golems */}
+          <g transform="translate(168 108)">
+            <WitchUnit color={BID} delay={0} />
           </g>
-          <g transform="translate(482 92)">
-            <Witch color={ASK} flip delay={0.7} y={0} />
+          <g transform="translate(432 108)">
+            <WitchUnit color={ASK} flip delay={0.7} />
           </g>
 
-          {/* energy orbs on >= $25K levels */}
-          {Array.from({ length: bidOrbs }, (_, i) => (
-            <g key={`bo${i}`} className="war-orb-r" style={{ animationDelay: `${i * 1.15}s` }} aria-hidden="true">
-              <circle cx="132" cy="76" r="5" fill={BID} className="war-orb-glow" />
-              <line x1="132" y1="76" x2="104" y2="82" stroke={BID} strokeWidth="2.4" opacity="0.45" strokeLinecap="round" />
+          {/* pixel energy orbs with trails on >= $25K levels */}
+          {bidOrbs > 0 && (
+            <g className="war-orb-r" aria-hidden="true">
+              <g transform="translate(182 74)" shapeRendering="crispEdges">
+                <rect x="-26" y="4" width="20" height="3" fill={BID} opacity="0.25" />
+                <rect x="-16" y="4" width="12" height="3" fill={BID} opacity="0.5" />
+                <PixelSprite rows={ORB} primary={BID} px={2.6} />
+              </g>
             </g>
-          ))}
-          {Array.from({ length: askOrbs }, (_, i) => (
-            <g key={`ao${i}`} className="war-orb-l" style={{ animationDelay: `${0.55 + i * 1.15}s` }} aria-hidden="true">
-              <circle cx="468" cy="76" r="5" fill={ASK} className="war-orb-glow" />
-              <line x1="468" y1="76" x2="496" y2="82" stroke={ASK} strokeWidth="2.4" opacity="0.45" strokeLinecap="round" />
+          )}
+          {askOrbs > 0 && (
+            <g className="war-orb-l" style={{ animationDelay: "0.55s" }} aria-hidden="true">
+              <g transform="translate(418 74)" shapeRendering="crispEdges">
+                <rect x="19" y="4" width="20" height="3" fill={ASK} opacity="0.25" />
+                <rect x="17" y="4" width="12" height="3" fill={ASK} opacity="0.5" />
+                <PixelSprite rows={ORB} primary={ASK} px={2.6} />
+              </g>
             </g>
-          ))}
+          )}
 
-          {/* minions charging the frontline */}
+          {/* minion knights charging the frontline */}
           {Array.from({ length: bidMinions }, (_, i) => (
-            <g key={`bm${i}`} transform={`translate(${120 + i * 10} ${148 + (i % 3) * 12})`}>
-              <Minion color={BID} delay={i * 0.45} lane={0} />
+            <g key={`bm${i}`} transform={`translate(${196 + i * 8} ${186 + (i % 2) * 14})`}>
+              <MinionKnight color={BID} delay={i * 0.5} />
             </g>
           ))}
           {Array.from({ length: askMinions }, (_, i) => (
-            <g key={`am${i}`} transform={`translate(${480 - i * 10} ${148 + (i % 3) * 12})`}>
-              <Minion color={ASK} flip delay={i * 0.45 + 0.2} lane={0} />
+            <g key={`am${i}`} transform={`translate(${404 - i * 8} ${186 + (i % 2) * 14})`}>
+              <MinionKnight color={ASK} flip delay={i * 0.5 + 0.25} />
             </g>
           ))}
 
-          {/* spread clash line at the dynamic frontline */}
+          {/* spread clash line + pixel hit sparks at the frontline */}
           <motion.g
             initial={false}
             animate={{ x: frontlineX }}
             transition={{ type: "spring", stiffness: 90, damping: 20 }}
             aria-hidden="true"
           >
-            <line x1="0" y1="52" x2="0" y2="184" stroke="#fff" strokeWidth="1" strokeDasharray="3 5" opacity="0.4" />
-            <circle cx="0" cy="128" r="7" fill="#fff" opacity="0.9" className="war-clash" />
-            <circle cx="0" cy="128" r="15" fill="none" stroke="#fbbf24" strokeWidth="1.6" opacity="0.7" className="war-clash-ring" />
+            <line x1="0" y1="56" x2="0" y2="196" stroke="#e2e8f0" strokeWidth="1" strokeDasharray="3 5" opacity="0.35" />
+            <g className="war-sparks" shapeRendering="crispEdges">
+              <rect x="-3" y="150" width="6" height="6" fill="#fbbf24" />
+              <rect x="-14" y="140" width="4" height="4" fill="#fde68a" />
+              <rect x="10" y="142" width="4" height="4" fill="#fde68a" />
+              <rect x="-10" y="164" width="4" height="4" fill="#f59e0b" />
+              <rect x="7" y="166" width="4" height="4" fill="#f59e0b" />
+              <rect x="-2" y="132" width="4" height="4" fill="#ffffff" />
+            </g>
           </motion.g>
 
-          {/* floating combat text from the biggest walls */}
-          {bids.maxLevelUsd > 0 && (
-            <text x={frontlineX + 16} y="104" fill={BID} fontSize="12" fontWeight="700" className="war-float font-mono" aria-hidden="true">
-              -{fmtUsd(bids.maxLevelUsd)}
+          {/* floating combat numbers from the nearest levels */}
+          {bids.nearestUsd > 0 && (
+            <text x={frontlineX + 14} y="118" fill={BID} fontSize="12" fontWeight="700" className="war-float font-mono" aria-hidden="true">
+              -{fmtUsd(bids.nearestUsd)}
             </text>
           )}
-          {asks.maxLevelUsd > 0 && (
-            <text x={frontlineX - 16} y="88" textAnchor="end" fill={ASK} fontSize="12" fontWeight="700" className="war-float font-mono" style={{ animationDelay: "1.1s" }} aria-hidden="true">
-              -{fmtUsd(asks.maxLevelUsd)}
+          {asks.nearestUsd > 0 && (
+            <text x={frontlineX - 14} y="100" textAnchor="end" fill={ASK} fontSize="12" fontWeight="700" className="war-float font-mono" style={{ animationDelay: "1.1s" }} aria-hidden="true">
+              -{fmtUsd(asks.nearestUsd)}
             </text>
           )}
         </svg>
