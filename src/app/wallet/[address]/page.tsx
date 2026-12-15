@@ -2,7 +2,7 @@
 
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Copy, Check, ExternalLink, Radar } from "lucide-react";
+import { ArrowLeft, Copy, Check, ExternalLink, Maximize2, Radar } from "lucide-react";
 import CoinIcon from "@/components/CoinIcon";
 import ThemeToggle from "@/components/ThemeToggle";
 import { fetchCandles, fmtPct, fmtPrice, fmtUsd, fmtUsdFull } from "@/lib/hyperliquid";
@@ -51,51 +51,166 @@ function MoneyCounter({ value }: { value: number }) {
   return <span className="tabular-nums">{fmtUsdFull(shown)}</span>;
 }
 
+interface ChartPoint {
+  t: number;
+  v: number;
+}
+
+/**
+ * Interactive mini line chart: touch/mouse scrub crosshair with tooltip
+ * (time + value + optional vs-entry %). `touch-pan-y` keeps vertical
+ * page scroll native — only horizontal scrubbing is captured.
+ * Entry/Liq labels are HTML chips clamped inside the chart, never clipped.
+ */
 function LineChart({
   points,
   color,
   height = 96,
   lines,
+  formatValue,
+  vsEntryPx,
+  onTap,
+  tapLabel,
 }: {
-  points: number[];
+  points: ChartPoint[];
   color: string;
   height?: number;
   lines?: { value: number; color: string; label: string }[];
+  formatValue: (v: number) => string;
+  vsEntryPx?: number;
+  onTap?: () => void;
+  tapLabel?: string;
 }) {
+  const [active, setActive] = useState<number | null>(null);
+  const downRef = useRef<{ x: number; y: number } | null>(null);
   if (points.length < 2)
     return <p className="font-mono text-[11px] text-zinc-600">No chart data</p>;
-  const all = [...points, ...(lines ?? []).map((l) => l.value)];
+  const all = [...points.map((p) => p.v), ...(lines ?? []).map((l) => l.value)];
   const min = Math.min(...all);
   const max = Math.max(...all);
   const span = max - min || 1;
   const W = 320;
-  const y = (v: number) => 6 + (1 - (v - min) / span) * (height - 12);
+  const y = (v: number) => 8 + (1 - (v - min) / span) * (height - 16);
+  const xPct = (i: number) => (i / (points.length - 1)) * 100;
   const path = points
-    .map((v, i) => `${i === 0 ? "M" : "L"}${((i / (points.length - 1)) * W).toFixed(1)},${y(v).toFixed(1)}`)
+    .map((p, i) => `${i === 0 ? "M" : "L"}${((i / (points.length - 1)) * W).toFixed(1)},${y(p.v).toFixed(1)}`)
     .join(" ");
+
+  const scrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width === 0) return;
+    const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    setActive(Math.round(ratio * (points.length - 1)));
+  };
+  const cur = active !== null ? points[active] : null;
+  const vsEntry =
+    cur && vsEntryPx && vsEntryPx > 0 ? ((cur.v - vsEntryPx) / vsEntryPx) * 100 : null;
+
   return (
-    <svg viewBox={`0 0 ${W} ${height}`} className="w-full" style={{ height }} preserveAspectRatio="none" aria-hidden="true">
+    <div
+      className="relative min-w-0 touch-pan-y select-none"
+      style={{ height }}
+      role="img"
+      aria-label={tapLabel ?? "Interactive chart — scrub to inspect values"}
+      onPointerDown={(e) => {
+        downRef.current = { x: e.clientX, y: e.clientY };
+        scrub(e);
+      }}
+      onPointerMove={(e) => {
+        if (e.pointerType === "mouse" || e.buttons > 0) scrub(e);
+      }}
+      onPointerLeave={() => setActive(null)}
+      onPointerUp={(e) => {
+        const down = downRef.current;
+        downRef.current = null;
+        if (
+          onTap &&
+          down &&
+          Math.abs(e.clientX - down.x) < 6 &&
+          Math.abs(e.clientY - down.y) < 6
+        ) {
+          onTap();
+        }
+      }}
+    >
+      <svg viewBox={`0 0 ${W} ${height}`} className="h-full w-full" preserveAspectRatio="none" aria-hidden="true">
+        {(lines ?? []).map((l) => (
+          <line
+            key={l.label}
+            x1="0" x2={W} y1={y(l.value)} y2={y(l.value)}
+            stroke={l.color} strokeWidth="1" strokeDasharray="4 3" opacity="0.8"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+        <path d={`${path} L${W},${height} L0,${height} Z`} fill={color} opacity="0.12" />
+        <path d={path} fill="none" stroke={color} strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+        {cur && active !== null && (
+          <line
+            x1={(active / (points.length - 1)) * W}
+            x2={(active / (points.length - 1)) * W}
+            y1="0" y2={height}
+            stroke="#e4e4e7" strokeWidth="1" opacity="0.55"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </svg>
+
+      {/* Entry / Liq labels: HTML chips clamped inside the chart */}
       {(lines ?? []).map((l) => (
-        <g key={l.label}>
-          <line x1="0" x2={W} y1={y(l.value)} y2={y(l.value)} stroke={l.color} strokeWidth="1" strokeDasharray="4 3" opacity="0.8" />
-          <text x={W - 2} y={y(l.value) - 3} textAnchor="end" fontSize="8" fill={l.color} className="font-mono">
-            {l.label} {fmtPrice(l.value)}
-          </text>
-        </g>
+        <span
+          key={l.label}
+          className="pointer-events-none absolute right-1 -translate-y-1/2 whitespace-nowrap rounded px-1 py-px font-mono text-[9px] font-bold tabular-nums"
+          style={{
+            top: Math.min(height - 9, Math.max(9, y(l.value))),
+            color: l.color,
+            backgroundColor: "var(--of-surface-2)",
+            boxShadow: `inset 0 0 0 1px ${l.color}55`,
+          }}
+        >
+          {l.label} {fmtPrice(l.value)}
+        </span>
       ))}
-      <path d={`${path} L${W},${height} L0,${height} Z`} fill={color} opacity="0.12" />
-      <path d={path} fill="none" stroke={color} strokeWidth="1.8" />
-    </svg>
+
+      {cur && active !== null && (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white"
+            style={{ left: `${xPct(active)}%`, top: y(cur.v), backgroundColor: color }}
+          />
+          <span
+            className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-[var(--of-border)] bg-[var(--of-header)] px-2 py-1 font-mono text-[10px] font-semibold tabular-nums text-zinc-100 shadow-lg"
+            style={{ left: `${Math.min(82, Math.max(18, xPct(active)))}%` }}
+          >
+            {new Date(cur.t).toLocaleString("en-GB", {
+              day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
+            })}
+            {" · "}
+            {formatValue(cur.v)}
+            {vsEntry !== null && (
+              <span className={vsEntry >= 0 ? "text-emerald-400" : "text-red-400"}>
+                {" "}({vsEntry >= 0 ? "+" : ""}{vsEntry.toFixed(2)}% vs entry)
+              </span>
+            )}
+          </span>
+        </>
+      )}
+    </div>
   );
 }
 
 function PositionChart({ pos }: { pos: PerpPosition }) {
-  const [closes, setCloses] = useState<number[]>([]);
+  const [points, setPoints] = useState<ChartPoint[]>([]);
   useEffect(() => {
     let cancelled = false;
     fetchCandles(pos.coin, "1h", 48)
       .then((c) => {
-        if (!cancelled) setCloses(c.map((x) => parseFloat(x.c)).filter(Number.isFinite));
+        if (!cancelled)
+          setPoints(
+            c
+              .map((x) => ({ t: x.t, v: parseFloat(x.c) }))
+              .filter((p) => Number.isFinite(p.v)),
+          );
       })
       .catch(() => {});
     return () => {
@@ -103,18 +218,34 @@ function PositionChart({ pos }: { pos: PerpPosition }) {
     };
   }, [pos.coin]);
   const up = pos.unrealizedPnl >= 0;
+  const bare = pos.coin.includes(":") ? pos.coin.split(":").slice(1).join(":") : pos.coin;
   return (
-    <LineChart
-      points={closes}
-      color={up ? "#10B981" : "#EF4444"}
-      height={84}
-      lines={[
-        { value: pos.entryPx, color: "#38bdf8", label: "Entry" },
-        ...(pos.liquidationPx
-          ? [{ value: pos.liquidationPx, color: "#EF4444", label: "Liq" }]
-          : []),
-      ]}
-    />
+    <div className="relative min-w-0">
+      <LineChart
+        points={points}
+        color={up ? "#10B981" : "#EF4444"}
+        height={84}
+        formatValue={(v) => fmtPrice(v)}
+        vsEntryPx={pos.entryPx}
+        onTap={() => {
+          window.location.href = `/asset/${encodeURIComponent(pos.coin)}`;
+        }}
+        tapLabel={`${bare} price chart — scrub to inspect, tap to open asset page`}
+        lines={[
+          { value: pos.entryPx, color: "#38bdf8", label: "Entry" },
+          ...(pos.liquidationPx
+            ? [{ value: pos.liquidationPx, color: "#EF4444", label: "Liq" }]
+            : []),
+        ]}
+      />
+      <Link
+        href={`/asset/${encodeURIComponent(pos.coin)}`}
+        aria-label={`Open ${bare} asset page`}
+        className="absolute right-1 top-1 rounded-md border border-[var(--of-border)] bg-[var(--of-header)]/80 p-1 text-zinc-400 transition-colors hover:text-zinc-100"
+      >
+        <Maximize2 className="h-3 w-3" aria-hidden="true" />
+      </Link>
+    </div>
   );
 }
 
@@ -331,9 +462,11 @@ export default function WalletPage({ params }: { params: Promise<{ address: stri
                           {fmtUsdFull(Math.abs(pnlSeries.pnl[pnlSeries.pnl.length - 1][1]))}
                         </p>
                         <LineChart
-                          points={pnlSeries.pnl.map(([, v]) => v)}
+                          points={pnlSeries.pnl.map(([t, v]) => ({ t, v }))}
                           color={pnlSeries.pnl[pnlSeries.pnl.length - 1][1] >= 0 ? "#10B981" : "#EF4444"}
                           height={110}
+                          formatValue={(v) => `${v >= 0 ? "+" : "−"}${fmtUsdFull(Math.abs(v))}`}
+                          tapLabel="PnL history chart — scrub to inspect values"
                         />
                       </>
                     ) : (

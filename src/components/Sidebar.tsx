@@ -12,6 +12,7 @@ import {
   Search,
   Star,
   TrendingUp,
+  Trophy,
   Wallet,
   X,
 } from "lucide-react";
@@ -137,6 +138,7 @@ export default function Sidebar({
         {navBtn(view === "markets", () => onView("markets"), BarChart3, "Markets")}
         {navBtn(view === "watchlist", () => onView("watchlist"), Star, "Watchlist", watchlistCount)}
         {navBtn(false, () => { window.location.href = "/scanner"; }, Radar, "Danger Scanner")}
+        {navBtn(false, () => { window.location.href = "/leaderboard"; }, Trophy, "Leaderboard")}
       </nav>
       {!collapsed && (
         <p className="px-5 pb-1 pt-4 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-600">

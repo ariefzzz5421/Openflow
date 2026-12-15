@@ -64,11 +64,13 @@ function LevelBlock({
       >
         {fmtPrice(level.px)}
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="relative h-7 min-w-0 flex-1">
+        {/* GPU-only volume animation: scaleX from the left edge, never width */}
         <motion.div
+          aria-hidden="true"
           initial={false}
           animate={{
-            width: `${widthPct}%`,
+            scaleX: widthPct / 100,
             boxShadow: flash
               ? `0 0 0 1px ${color}, 0 0 22px ${color}AA`
               : whale
@@ -77,7 +79,11 @@ function LevelBlock({
             backgroundColor: flash ? `${color}59` : `${color}26`,
           }}
           transition={{ type: "spring", stiffness: 220, damping: 26 }}
-          className="flex h-7 min-w-[92px] items-center justify-between gap-2 overflow-hidden rounded-md px-2"
+          style={{ transformOrigin: "left" }}
+          className="absolute inset-0 rounded-md"
+        />
+        <div
+          className="relative flex h-7 items-center justify-between gap-2 px-2"
           title={`${fmtPrice(level.px)} · ${level.sz.toLocaleString("en-US")} ${displayName} · ${level.n} orders`}
         >
           <span className="whitespace-nowrap font-mono text-[12px] font-bold tabular-nums text-zinc-50">
@@ -86,7 +92,7 @@ function LevelBlock({
           <span className="hidden whitespace-nowrap font-mono text-[10px] tabular-nums text-zinc-400 min-[420px]:inline">
             {level.sz.toLocaleString("en-US", { maximumFractionDigits: 4 })}
           </span>
-        </motion.div>
+        </div>
       </div>
     </motion.div>
   );
@@ -176,58 +182,49 @@ export default function FightingOrderbook({
         )}
       </h3>
 
-      {/* Bid–ask tug-of-war clash bar */}
+      {/* Bid–ask tug-of-war clash bar: labels above the bar so they are
+          never clipped when one side is small (< 30%) */}
       <div className="mt-3 min-w-0">
+        <div className="mb-1.5 flex items-baseline justify-between gap-3 font-mono text-xs font-bold tabular-nums">
+          <span className="whitespace-nowrap" style={{ color: BID }}>
+            BIDS {fmtUsd(bidUsd)} · {bidShare.toFixed(0)}%
+          </span>
+          <span className="whitespace-nowrap" style={{ color: ASK }}>
+            {askShare.toFixed(0)}% · {fmtUsd(askUsd)} ASKS
+          </span>
+        </div>
         <div
-          className="relative flex h-9 w-full min-w-0 gap-1"
+          className="relative h-2.5 w-full min-w-0"
           role="img"
           aria-label={`Bid depth ${fmtUsd(bidUsd)} (${bidShare.toFixed(1)}%), ask depth ${fmtUsd(askUsd)} (${askShare.toFixed(1)}%)`}
         >
           <motion.div
+            aria-hidden="true"
             initial={false}
-            animate={{ width: `${bidShare}%` }}
+            animate={{ scaleX: Math.max(bidShare, 0) / 100 }}
             transition={{ type: "spring", stiffness: 140, damping: 22 }}
-            className="flex min-w-0 items-center justify-start overflow-hidden rounded-md px-2 font-mono text-[11px] font-bold tabular-nums text-white"
-            style={{ backgroundColor: `${BID}B3` }}
-          >
-            {bidShare >= 18 && (
-              <span className="whitespace-nowrap">
-                BIDS {fmtUsd(bidUsd)} · {bidShare.toFixed(0)}%
-              </span>
-            )}
-          </motion.div>
+            style={{ backgroundColor: `${BID}B3`, transformOrigin: "left" }}
+            className="absolute inset-y-0 left-0 w-full rounded-full"
+          />
           <motion.div
+            aria-hidden="true"
             initial={false}
-            animate={{ width: `${askShare}%` }}
+            animate={{ scaleX: Math.max(askShare, 0) / 100 }}
             transition={{ type: "spring", stiffness: 140, damping: 22 }}
-            className="flex min-w-0 items-center justify-end overflow-hidden rounded-md px-2 font-mono text-[11px] font-bold tabular-nums text-white"
-            style={{ backgroundColor: `${ASK}B3` }}
-          >
-            {askShare >= 18 && (
-              <span className="whitespace-nowrap">
-                {askShare.toFixed(0)}% · {fmtUsd(askUsd)} ASKS
-              </span>
-            )}
-          </motion.div>
+            style={{ backgroundColor: `${ASK}B3`, transformOrigin: "right" }}
+            className="absolute inset-y-0 right-0 w-full rounded-full"
+          />
           {/* Energy flash at the spread meeting point */}
           <motion.span
             aria-hidden="true"
             initial={false}
             animate={{ left: `calc(${bidShare}% - 5px)` }}
             transition={{ type: "spring", stiffness: 140, damping: 22 }}
-            className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-y-1/2 rounded-full bg-white"
-            style={{ boxShadow: "0 0 14px 4px rgba(255,255,255,0.65)" }}
+            className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-y-1/2 rounded-full bg-white"
+            style={{ boxShadow: "0 0 12px 3px rgba(255,255,255,0.65)" }}
           >
             <span className="absolute inset-0 animate-ping rounded-full bg-white/70" />
           </motion.span>
-        </div>
-        <div className="mt-1.5 flex justify-between font-mono text-[10px] tabular-nums text-zinc-500">
-          <span>
-            Bids {bidShare < 18 ? `${fmtUsd(bidUsd)} · ${bidShare.toFixed(0)}%` : fmtUsd(bidUsd)}
-          </span>
-          <span>
-            Asks {askShare < 18 ? `${askShare.toFixed(0)}% · ${fmtUsd(askUsd)}` : fmtUsd(askUsd)}
-          </span>
         </div>
       </div>
 
