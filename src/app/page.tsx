@@ -44,6 +44,7 @@ export default function HomePage() {
   const router = useRouter();
   const goAsset = (coin: string) => {
     setSelected(coin);
+    setMobileNav(false);
     router.push(`/asset/${encodeURIComponent(coin)}`);
   };
   const [query, setQuery] = useState("");
@@ -52,6 +53,7 @@ export default function HomePage() {
   const [mobileNav, setMobileNav] = useState(false);
   const watchlist = useWatchlist();
   const searchRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchRef = useRef<HTMLInputElement | null>(null);
 
   /* "/" focuses the quick search from anywhere. */
   useEffect(() => {
@@ -62,7 +64,12 @@ export default function HomePage() {
         !(e.target instanceof HTMLTextAreaElement)
       ) {
         e.preventDefault();
-        searchRef.current?.focus();
+        if (window.innerWidth < 768) {
+          setMobileNav(true);
+          window.setTimeout(() => mobileSearchRef.current?.focus(), 60);
+        } else {
+          searchRef.current?.focus();
+        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -79,18 +86,20 @@ export default function HomePage() {
         onSector={setSector}
         mobileOpen={mobileNav}
         onCloseMobile={() => setMobileNav(false)}
+        mobileSearch={
+          <AssetSearch
+            rows={screener.rows}
+            query={query}
+            onQueryChange={setQuery}
+            onSelect={goAsset}
+            inputRef={mobileSearchRef}
+            variant="drawer"
+          />
+        }
       />
       <div className="flex min-w-0 flex-1 flex-col">
       {/* Top status bar */}
       <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--of-border)] bg-[var(--of-header)] px-4 py-2.5">
-        <button
-          type="button"
-          onClick={() => setMobileNav(true)}
-          aria-label="Open menu"
-          className="rounded-lg border border-[var(--of-border)] p-2 text-zinc-400 md:hidden"
-        >
-          <Menu className="h-4 w-4" aria-hidden="true" />
-        </button>
         <Logo />
         <span className="hidden items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-zinc-400 sm:inline-flex">
           <HypeMark size={16} />
@@ -110,7 +119,7 @@ export default function HomePage() {
             </span>
           </span>
         </div>
-        <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
+        <div className="ml-auto hidden items-center gap-2 md:flex">
           <AssetSearch
             rows={screener.rows}
             query={query}
@@ -120,6 +129,14 @@ export default function HomePage() {
           />
           <ThemeToggle />
         </div>
+        <button
+          type="button"
+          onClick={() => setMobileNav(true)}
+          aria-label="Open menu"
+          className="ml-auto rounded-lg border border-[var(--of-border)] p-2 text-zinc-400 md:hidden"
+        >
+          <Menu className="h-4 w-4" aria-hidden="true" />
+        </button>
       </header>
 
       <SectorTape rows={screener.rows} onSelectCoin={goAsset} />

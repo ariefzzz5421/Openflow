@@ -56,12 +56,14 @@ export default function AssetSearch({
   onQueryChange,
   onSelect,
   inputRef,
+  variant = "header",
 }: {
   rows: AssetRow[];
   query: string;
   onQueryChange: (q: string) => void;
   onSelect: (coin: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
+  variant?: "header" | "drawer";
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -167,7 +169,7 @@ export default function AssetSearch({
 
   let idx = -1;
   return (
-    <div ref={rootRef} className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+    <div ref={rootRef} className={`relative min-w-0 ${variant === "drawer" ? "w-full" : "flex-1 sm:w-64 sm:flex-none"}`}>
       <Search
         className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
         aria-hidden="true"
@@ -177,9 +179,9 @@ export default function AssetSearch({
         type="text"
         role="combobox"
         aria-expanded={open}
-        aria-controls="asset-search-listbox"
+        aria-controls={`asset-search-listbox-${variant}`}
         aria-activedescendant={
-          open && flat[active] ? `asset-search-${active}` : undefined
+          open && flat[active] ? `asset-search-${variant}-${active}` : undefined
         }
         value={query}
         onChange={(e) => {
@@ -200,10 +202,10 @@ export default function AssetSearch({
       {open && (
         <div
           ref={listRef}
-          id="asset-search-listbox"
+          id={`asset-search-listbox-${variant}`}
           role="listbox"
           aria-label="Asset results"
-          className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[70dvh] overflow-y-auto overflow-x-hidden rounded-xl border border-[var(--of-border)] bg-[var(--of-surface)] shadow-2xl shadow-black/40 sm:left-auto sm:w-[26rem] sm:max-w-[calc(100vw-2rem)]"
+          className={`absolute left-0 right-0 top-full z-50 mt-2 max-h-[70dvh] overflow-y-auto overflow-x-hidden rounded-xl border border-[var(--of-border)] bg-[var(--of-surface)] shadow-2xl shadow-black/40 ${variant === "header" ? "sm:left-auto sm:w-[26rem] sm:max-w-[calc(100vw-2rem)]" : ""}`}
         >
           {rows.length === 0 ? (
             <p className="px-3 py-4 font-mono text-[12px] tabular-nums text-zinc-500">
@@ -238,7 +240,7 @@ export default function AssetSearch({
                   return (
                     <button
                       key={row.coin}
-                      id={`asset-search-${i}`}
+                      id={`asset-search-${variant}-${i}`}
                       data-idx={i}
                       type="button"
                       role="option"

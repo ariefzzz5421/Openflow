@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { flushSync } from "react-dom";
-import { Moon, Sun } from "lucide-react";
 
 export type Theme = "dark" | "light";
 export const THEME_KEY = "openflow-theme";
@@ -32,6 +31,7 @@ function applyTheme(theme: Theme) {
  */
 export default function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>("dark");
+  const maskId = useId().replace(/:/g, "");
 
   useEffect(() => {
     setTheme(currentTheme());
@@ -99,6 +99,8 @@ export default function ThemeToggle() {
   };
 
   const isDark = theme === "dark";
+  /* One minimal glyph that morphs: sun (rays out, full disc) in dark mode
+     offering light, crescent moon (rays folded, bite slides in) in light. */
   return (
     <button
       type="button"
@@ -106,13 +108,38 @@ export default function ThemeToggle() {
       aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"}
       aria-pressed={!isDark}
       title={isDark ? "Light theme" : "Dark theme"}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--of-border)] bg-[var(--of-surface)] text-zinc-300 transition-colors hover:text-amber-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+      className="group flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--of-border)] bg-[var(--of-surface)] transition-all duration-300 hover:rotate-12 hover:border-amber-300/50 active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 motion-reduce:transition-none motion-reduce:hover:rotate-0"
     >
-      {isDark ? (
-        <Sun className="h-4.5 w-4.5" aria-hidden="true" />
-      ) : (
-        <Moon className="h-4.5 w-4.5" aria-hidden="true" />
-      )}
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
+        <defs>
+          <mask id={maskId}>
+            <rect width="24" height="24" fill="white" />
+            <circle
+              cx="12" cy="12" r="6"
+              fill="black"
+              className="transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{ transform: isDark ? "translate(10px,-10px)" : "translate(4.5px,-4.5px)" }}
+            />
+          </mask>
+        </defs>
+        <g
+          stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+          className={`origin-center transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            isDark ? "rotate-0 scale-100 text-amber-300 opacity-100" : "-rotate-90 scale-50 text-indigo-300 opacity-0"
+          }`}
+          style={{ transformBox: "fill-box" }}
+        >
+          <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5 5l1.6 1.6M17.4 17.4L19 19M19 5l-1.6 1.6M6.6 17.4L5 19" />
+        </g>
+        <circle
+          cx="12" cy="12" r="5.2"
+          mask={`url(#${maskId})`}
+          className={`origin-center transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            isDark ? "scale-100 fill-amber-300" : "scale-[1.35] fill-indigo-300"
+          }`}
+          style={{ transformBox: "fill-box" }}
+        />
+      </svg>
     </button>
   );
 }

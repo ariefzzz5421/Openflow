@@ -20,30 +20,61 @@ const FEEDS: { source: string; url: string; sector: Sector }[] = [
 
 type Sector = "crypto" | "stocks" | "commodities";
 
-/** Asset symbol -> headline aliases (names, not ambiguous bare words). */
-const ALIASES: Record<string, string[]> = {
-  BTC: ["Bitcoin"], ETH: ["Ethereum"], SOL: ["Solana"], HYPE: ["Hyperliquid"],
-  XRP: ["XRP", "Ripple"], DOGE: ["Dogecoin"], ADA: ["Cardano"],
-  NEAR: ["Near Protocol", "NEAR Protocol"], LINK: ["Chainlink"],
-  AVAX: ["Avalanche"], SUI: ["Sui"], TON: ["Toncoin"], PEPE: ["Pepe"],
-  WIF: ["dogwifhat"], ARB: ["Arbitrum"], OP: ["Optimism"], INJ: ["Injective"],
-  TIA: ["Celestia"], SEI: ["Sei"], APT: ["Aptos"], LTC: ["Litecoin"],
-  BCH: ["Bitcoin Cash"], XLM: ["Stellar"], DOT: ["Polkadot"], UNI: ["Uniswap"],
-  AAVE: ["Aave"], ZEC: ["Zcash"], XMR: ["Monero"], TRX: ["Tron"],
-  GOLD: ["gold"], SILVER: ["silver"], CL: ["crude oil", "WTI"],
-  BRENTOIL: ["Brent crude", "Brent oil"], NATGAS: ["natural gas"],
-  COPPER: ["copper"], PLATINUM: ["platinum"],
-  NVDA: ["Nvidia"], AAPL: ["Apple"], MSFT: ["Microsoft"], AMZN: ["Amazon"],
-  GOOGL: ["Google", "Alphabet"], GOOG: ["Google", "Alphabet"], META: ["Meta"],
-  TSLA: ["Tesla"], AMD: ["AMD"], NFLX: ["Netflix"], COIN: ["Coinbase"],
-  MSTR: ["MicroStrategy", "Strategy"], PLTR: ["Palantir"], INTC: ["Intel"],
-  SP500: ["S&P 500"], SPX: ["S&P 500"], NDX: ["Nasdaq-100", "Nasdaq 100"],
-  JP225: ["Nikkei"], EUR: ["euro"], JPY: ["yen"], GBP: ["pound sterling"],
-};
+/**
+ * Headline-matched asset tags. Only assets that exist on OpenFlow are
+ * tagged, with their full market id so chips link straight to the asset
+ * page (xyz:GOLD, io:OAI for OpenAI...). Aliases are names, not ambiguous
+ * bare words, to avoid false matches (NEAR, LINK...).
+ */
+interface AssetTag { label: string; symbol: string; coin: string; sector: Sector; aliases: string[] }
 
-const SECTOR_OF: Record<string, Sector> = {};
-for (const s of ["GOLD", "SILVER", "CL", "BRENTOIL", "NATGAS", "COPPER", "PLATINUM"]) SECTOR_OF[s] = "commodities";
-for (const s of ["NVDA", "AAPL", "MSFT", "AMZN", "GOOGL", "GOOG", "META", "TSLA", "AMD", "NFLX", "COIN", "MSTR", "PLTR", "INTC", "SP500", "SPX", "NDX", "JP225", "EUR", "JPY", "GBP"]) SECTOR_OF[s] = "stocks";
+const mkTag = (
+  symbol: string, aliases: string[], sector: Sector = "crypto",
+  coin = symbol, label = symbol,
+): AssetTag => ({ label, symbol, coin, sector, aliases });
+const xyz = (symbol: string, aliases: string[], sector: Sector = "stocks", label = symbol) =>
+  mkTag(symbol, aliases, sector, `xyz:${symbol}`, label);
+
+const ASSET_TAGS: AssetTag[] = [
+  mkTag("BTC", ["Bitcoin"]), mkTag("ETH", ["Ethereum"]), mkTag("SOL", ["Solana"]),
+  mkTag("HYPE", ["Hyperliquid"]), mkTag("XRP", ["XRP", "Ripple"]),
+  mkTag("DOGE", ["Dogecoin"]), mkTag("ADA", ["Cardano"]),
+  mkTag("NEAR", ["Near Protocol", "NEAR Protocol"]), mkTag("LINK", ["Chainlink"]),
+  mkTag("AVAX", ["Avalanche"]), mkTag("SUI", ["Sui"]), mkTag("TON", ["Toncoin"]),
+  mkTag("PEPE", ["Pepe"]), mkTag("WIF", ["dogwifhat"]), mkTag("ARB", ["Arbitrum"]),
+  mkTag("OP", ["Optimism"]), mkTag("INJ", ["Injective"]), mkTag("TIA", ["Celestia"]),
+  mkTag("SEI", ["Sei"]), mkTag("APT", ["Aptos"]), mkTag("LTC", ["Litecoin"]),
+  mkTag("BCH", ["Bitcoin Cash"]), mkTag("XLM", ["Stellar"]), mkTag("DOT", ["Polkadot"]),
+  mkTag("UNI", ["Uniswap"]), mkTag("AAVE", ["Aave"]), mkTag("ZEC", ["Zcash"]),
+  mkTag("XMR", ["Monero"]), mkTag("TRX", ["Tron"]),
+  xyz("GOLD", ["gold"], "commodities"), xyz("SILVER", ["silver"], "commodities"),
+  xyz("CL", ["crude oil", "WTI"], "commodities"),
+  xyz("BRENTOIL", ["Brent crude", "Brent oil"], "commodities"),
+  xyz("NATGAS", ["natural gas"], "commodities"),
+  xyz("COPPER", ["copper"], "commodities"), xyz("PLATINUM", ["platinum"], "commodities"),
+  xyz("NVDA", ["Nvidia"]), xyz("AAPL", ["Apple"]), xyz("MSFT", ["Microsoft"]),
+  xyz("AMZN", ["Amazon"]), xyz("GOOGL", ["Google", "Alphabet"]),
+  xyz("META", ["Meta Platforms", "Facebook"]), xyz("TSLA", ["Tesla"]),
+  xyz("AMD", ["AMD"]), xyz("NFLX", ["Netflix"]), xyz("COIN", ["Coinbase"]),
+  xyz("MSTR", ["MicroStrategy"]), xyz("PLTR", ["Palantir"]), xyz("INTC", ["Intel"]),
+  xyz("HOOD", ["Robinhood"]), xyz("ORCL", ["Oracle"]), xyz("BABA", ["Alibaba"]),
+  xyz("GME", ["GameStop"]), xyz("CRCL", ["Circle Internet", "USDC issuer Circle"]),
+  xyz("MU", ["Micron"]), xyz("TSM", ["TSMC", "Taiwan Semiconductor"]),
+  xyz("AVGO", ["Broadcom"]), xyz("QCOM", ["Qualcomm"]), xyz("ASML", ["ASML"]),
+  xyz("IBM", ["IBM"]), xyz("DELL", ["Dell"]), xyz("SNOW", ["Snowflake"]),
+  xyz("PANW", ["Palo Alto Networks"]), xyz("CRWD", ["CrowdStrike"]),
+  xyz("RDDT", ["Reddit"]), xyz("MRNA", ["Moderna"]), xyz("SMCI", ["Super Micro"]),
+  xyz("RBLX", ["Roblox"]), xyz("IREN", ["IREN"]), xyz("BMNR", ["BitMine"]),
+  xyz("SP500", ["S&P 500"]), xyz("XYZ100", ["XYZ100"]),
+  xyz("JP225", ["Nikkei"]), xyz("EUR", ["euro"]), xyz("JPY", ["yen"]),
+  xyz("GBP", ["pound sterling"]),
+  // Pre-IPO names listed on the site.
+  mkTag("OAI", ["OpenAI"], "stocks", "io:OAI", "OPENAI"),
+  mkTag("ANTH", ["Anthropic"], "stocks", "io:ANTH", "ANTHROPIC"),
+  xyz("SPCX", ["SpaceX"], "stocks", "SPACEX"),
+  xyz("SHEIN", ["Shein"], "stocks", "SHEIN"),
+  xyz("ANT", ["Ant Group"], "stocks", "ANT"),
+];
 
 interface NewsItem {
   title: string;
@@ -52,20 +83,31 @@ interface NewsItem {
   sector: Sector;
   publishedAt: string;
   summary: string;
-  assets: string[];
+  assets: { label: string; symbol: string; coin: string }[];
 }
 
 let cache: { at: number; items: NewsItem[] } | null = null;
 let inflight: Promise<NewsItem[]> | null = null;
 const CACHE_MS = 10 * 60 * 1000;
 
-function decode(s: string): string {
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
+  rsquo: "\u2019", lsquo: "\u2018", rdquo: "\u201D", ldquo: "\u201C",
+  mdash: "\u2014", ndash: "\u2013", hellip: "\u2026", copy: "\u00A9",
+  reg: "\u00AE", trade: "\u2122", deg: "\u00B0", middot: "\u00B7",
+  laquo: "\u00AB", raquo: "\u00BB", eacute: "\u00E9",
+};
+
+function decodeOnce(s: string): string {
   return s
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, " ")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(parseInt(n, 10)))
+    .replace(/&([a-zA-Z]+);/g, (m, name) => NAMED_ENTITIES[name] ?? m);
+}
+
+function decode(s: string): string {
+  // Two passes: feeds double-encode entities (&amp;#x2019; -> &#x2019; -> ’).
+  return decodeOnce(decodeOnce(s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, " ")))
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -75,18 +117,15 @@ function tag(block: string, name: string): string {
   return m ? decode(m[1]) : "";
 }
 
-function matchAssets(text: string): string[] {
-  const found: string[] = [];
-  for (const [symbol, aliases] of Object.entries(ALIASES)) {
-    const hit = aliases.some((alias) => {
+function matchAssets(text: string): AssetTag[] {
+  return ASSET_TAGS.filter((t) =>
+    t.aliases.some((alias) => {
       const esc = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       // Names match case-insensitively; all-caps tickers case-sensitively.
       const flags = alias === alias.toUpperCase() && alias.length <= 5 ? "" : "i";
       return new RegExp(`(^|[^A-Za-z0-9])${esc}([^A-Za-z0-9]|$)`, flags).test(text);
-    });
-    if (hit) found.push(symbol);
-  }
-  return found;
+    }),
+  );
 }
 
 async function loadNews(): Promise<NewsItem[]> {
@@ -113,12 +152,12 @@ async function loadNews(): Promise<NewsItem[]> {
             if (!title || !/^https?:\/\//.test(link) || !when || Number.isNaN(when.getTime())) return null;
             const summary = tag(b, "description").slice(0, 240);
             const assets = matchAssets(`${title} ${summary}`);
-            const assetSector = assets.map((a) => SECTOR_OF[a]).find(Boolean);
+            const assetSector = assets[0]?.sector;
             return {
               title, link, source: feed.source,
               sector: assetSector ?? feed.sector,
               publishedAt: when.toISOString(),
-              summary, assets,
+              summary, assets: assets.map(({ label, symbol, coin }) => ({ label, symbol, coin })),
             };
           }).filter((x): x is NewsItem => x !== null);
         } finally {
@@ -164,11 +203,13 @@ export async function GET(req: NextRequest) {
 
   let filtered = items;
   if (asset) {
-    const aliases = ALIASES[asset] ?? [];
+    const wanted = ASSET_TAGS.find(
+      (t) => t.coin.toUpperCase() === assetRaw.toUpperCase() || t.symbol === asset || t.label === asset,
+    );
     filtered = filtered.filter((item) => {
-      if (item.assets.includes(asset)) return true;
+      if (item.assets.some((a) => a.coin.toUpperCase() === assetRaw.toUpperCase() || a.symbol === asset)) return true;
       const text = `${item.title} ${item.summary}`;
-      if (aliases.some((a) => text.toLowerCase().includes(a.toLowerCase()))) return true;
+      if (wanted?.aliases.some((a) => text.toLowerCase().includes(a.toLowerCase()))) return true;
       // Cashtag or case-sensitive bare ticker for unmapped assets.
       return new RegExp(`(^|[^A-Za-z0-9])\\$?${asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9]|$)`).test(text);
     });
@@ -181,7 +222,7 @@ export async function GET(req: NextRequest) {
       (i) =>
         i.title.toLowerCase().includes(q) ||
         i.summary.toLowerCase().includes(q) ||
-        i.assets.some((a) => a.toLowerCase() === q),
+        i.assets.some((a) => a.symbol.toLowerCase() === q || a.label.toLowerCase() === q),
     );
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   BarChart3,
   Bitcoin,
@@ -17,6 +17,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 import { SCANNER_QUICK_PICKS } from "@/lib/scanner-wallets";
 import type { SectorKey } from "@/components/SectorOpenInterestChart";
 
@@ -87,6 +88,7 @@ export default function Sidebar({
   onSector,
   mobileOpen,
   onCloseMobile,
+  mobileSearch,
 }: {
   view: HomeView;
   onView: (v: HomeView) => void;
@@ -95,6 +97,7 @@ export default function Sidebar({
   onSector: (s: SectorKey | null) => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  mobileSearch?: ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -198,20 +201,24 @@ export default function Sidebar({
             onClick={onCloseMobile}
             className="absolute inset-0 bg-black/60"
           />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-[var(--of-header)] shadow-2xl">
+          <aside className="absolute inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col border-l border-[var(--of-border)] bg-[var(--of-header)] shadow-2xl">
             <div className="flex items-center justify-between px-4 pt-3">
               <span className="font-display text-sm font-bold tracking-tight text-zinc-50">
                 OPENFLOW
               </span>
-              <button
+              <span className="flex items-center gap-2">
+                <ThemeToggle />
+                <button
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close menu"
                 className="rounded-lg border border-[var(--of-border)] p-1.5 text-zinc-400"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
+                </button>
+              </span>
             </div>
+            {mobileSearch && <div className="px-3 pt-3">{mobileSearch}</div>}
             {body}
           </aside>
         </div>

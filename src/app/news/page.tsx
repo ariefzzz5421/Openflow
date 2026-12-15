@@ -79,10 +79,6 @@ export default function NewsPage() {
             />
           </label>
         </div>
-        <p className="mt-2 font-mono text-[10px] leading-snug text-zinc-600">
-          Sources: Cointelegraph · Decrypt · MarketWatch · CNBC · OilPrice (public RSS, cached 10 min).
-          Asset chips are headline matches — tap one to open that asset.
-        </p>
         <div className="mt-3">
           <NewsFeed items={items} error={error} emptyText="No headlines match this filter right now." />
         </div>

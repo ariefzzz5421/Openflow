@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
+import CoinIcon from "@/components/CoinIcon";
 
 /** Shared news list (real RSS via /api/news): source + date + link per item. */
 
@@ -13,7 +14,7 @@ export interface NewsItem {
   sector: "crypto" | "stocks" | "commodities";
   publishedAt: string;
   summary: string;
-  assets: string[];
+  assets: { label: string; symbol: string; coin: string }[];
 }
 
 export function useNews(params: string) {
@@ -43,6 +44,38 @@ function whenLabel(iso: string): string {
   const rel =
     mins < 60 ? `${mins}m ago` : mins < 1440 ? `${Math.round(mins / 60)}h ago` : `${Math.round(mins / 1440)}d ago`;
   return `${rel} · ${d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** Publisher favicons (verified via Google favicon service, as in IntegrationsBar). */
+const PUBLISHER_DOMAIN: Record<string, string> = {
+  Cointelegraph: "cointelegraph.com",
+  Decrypt: "decrypt.co",
+  MarketWatch: "marketwatch.com",
+  CNBC: "cnbc.com",
+  OilPrice: "oilprice.com",
+};
+
+function PublisherIcon({ source }: { source: string }) {
+  const [failed, setFailed] = useState(false);
+  const domain = PUBLISHER_DOMAIN[source];
+  if (!domain || failed)
+    return (
+      <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-zinc-500/20 font-display text-[9px] font-bold text-zinc-300">
+        {source.charAt(0)}
+      </span>
+    );
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=64`}
+      alt=""
+      width={16}
+      height={16}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="h-4 w-4 shrink-0 rounded bg-white/90 p-px"
+    />
+  );
 }
 
 const SECTOR_STYLE: Record<NewsItem["sector"], string> = {
@@ -92,6 +125,7 @@ export default function NewsFeed({
             <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-zinc-400">{item.summary}</p>
           )}
           <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-[10px] tabular-nums text-zinc-500">
+            <PublisherIcon source={item.source} />
             <span className="font-bold text-zinc-300">{item.source}</span>
             <span>· {whenLabel(item.publishedAt)}</span>
             <span className={`rounded-full px-1.5 py-px font-bold uppercase tracking-wider ring-1 ${SECTOR_STYLE[item.sector]}`}>
@@ -99,11 +133,13 @@ export default function NewsFeed({
             </span>
             {item.assets.slice(0, 4).map((a) => (
               <Link
-                key={a}
-                href={`/asset/${encodeURIComponent(a)}`}
-                className="rounded-full border border-[var(--of-border)] px-1.5 py-px font-bold text-zinc-300 transition-colors hover:border-emerald-400/40 hover:text-emerald-300"
+                key={a.coin}
+                href={`/asset/${encodeURIComponent(a.coin)}`}
+                title={`Open ${a.label}`}
+                className="flex items-center gap-1 rounded-full border border-[var(--of-border)] py-px pl-0.5 pr-1.5 font-bold text-zinc-300 transition-colors hover:border-emerald-400/40 hover:text-emerald-300"
               >
-                {a}
+                <CoinIcon coin={a.coin} size={13} />
+                {a.label}
               </Link>
             ))}
           </div>
