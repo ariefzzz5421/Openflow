@@ -21,6 +21,7 @@ import {
   ChartLine,
   ChevronDown,
   Expand,
+  Layers,
   Star,
 } from "lucide-react";
 import { useWatchlist } from "@/hooks/useWatchlist";
@@ -41,6 +42,7 @@ import RiskCalculator from "@/components/RiskCalculator";
 import FightingOrderbook from "@/components/FightingOrderbook";
 import OrderbookWarArena from "@/components/OrderbookWarArena";
 import PerpDangerScanner from "@/components/PerpDangerScanner";
+import LiquidityHeatmapOverlay from "@/components/LiquidityHeatmapOverlay";
 
 /* Canvas chart colours follow the site theme (data-theme on <html>). */
 function chartTheme() {
@@ -120,6 +122,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
   const displayName = row?.displayName ?? coin;
   const [interval, setInterval] = useState<CandleInterval>("15m");
   const [chartType, setChartType] = useState<ChartType>("candles");
+  const [liquidityOn, setLiquidityOn] = useState(true);
   const [book, setBook] = useState<HlL2Book | null>(null);
   const priceContainerRef = useRef<HTMLDivElement | null>(null);
   const oiContainerRef = useRef<HTMLDivElement | null>(null);
@@ -410,9 +413,24 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
             <Icon className="h-4 w-4" aria-hidden="true" />
           </button>
         ))}
-        <span className="ml-1.5 font-mono text-[10px] uppercase tracking-wider text-zinc-600">
+        <span className="ml-1.5 hidden font-mono text-[10px] uppercase tracking-wider text-zinc-600 min-[420px]:inline">
           {chartType}
         </span>
+        <button
+          type="button"
+          onClick={() => setLiquidityOn((v) => !v)}
+          aria-pressed={liquidityOn}
+          aria-label="Toggle orderbook liquidity heatmap overlay"
+          title="Orderbook liquidity heatmap"
+          className={`ml-2 flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[11px] font-bold tabular-nums transition-colors ${
+            liquidityOn
+              ? "border-cyan-400/50 bg-cyan-400/10 text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.25)]"
+              : "border-[var(--of-border)] text-zinc-500 hover:text-zinc-200"
+          }`}
+        >
+          <Layers className="h-4 w-4" aria-hidden="true" />
+          Liquidity
+        </button>
         <button
           type="button"
           onClick={() => priceChartRef.current?.timeScale().fitContent()}
@@ -426,7 +444,18 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
 
       {/* Dual-pane chart */}
       <div className="px-2 pt-2">
-        <div ref={priceContainerRef} className="w-full" />
+        <div className="relative min-w-0">
+          <div ref={priceContainerRef} className="w-full" />
+          {liquidityOn && (
+            <LiquidityHeatmapOverlay
+              book={book}
+              markPx={row?.markPx ?? 0}
+              priceToY={(px) =>
+                priceSeriesRef.current?.priceToCoordinate(px) ?? null
+              }
+            />
+          )}
+        </div>
         <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
           Open Interest (tracked, USD)
         </p>

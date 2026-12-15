@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Menu, Search, Star } from "lucide-react";
+import { Menu, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useHyperliquidScreener } from "@/hooks/useHyperliquidScreener";
 import { fmtUsd } from "@/lib/hyperliquid";
@@ -15,6 +15,7 @@ import { useWatchlist } from "@/hooks/useWatchlist";
 import SectorOpenInterestChart, {
   type SectorKey,
 } from "@/components/SectorOpenInterestChart";
+import AssetSearch from "@/components/AssetSearch";
 
 function Logo() {
   return (
@@ -110,24 +111,13 @@ export default function HomePage() {
           </span>
         </div>
         <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
-          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-            aria-hidden="true"
+          <AssetSearch
+            rows={screener.rows}
+            query={query}
+            onQueryChange={setQuery}
+            onSelect={goAsset}
+            inputRef={searchRef}
           />
-          <input
-            ref={searchRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search asset"
-            aria-label="Search asset"
-            className="w-full rounded-lg border border-[var(--of-border)] bg-[var(--of-surface)] py-2 pl-9 pr-9 text-sm text-zinc-100 outline-none transition-colors placeholder:text-zinc-500 focus:border-emerald-400/50"
-          />
-          <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[var(--of-border)] bg-[var(--of-bg)] px-1.5 py-0.5 font-mono text-[10px] text-zinc-500">
-            /
-          </kbd>
-          </div>
           <ThemeToggle />
         </div>
       </header>
