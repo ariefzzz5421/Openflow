@@ -40,6 +40,7 @@ import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import RiskCalculator from "@/components/RiskCalculator";
 import FightingOrderbook from "@/components/FightingOrderbook";
 import OrderbookWarArena from "@/components/OrderbookWarArena";
+import NewsFeed, { useNews } from "@/components/NewsFeed";
 
 /* Canvas chart colours follow the site theme (data-theme on <html>). */
 function chartTheme() {
@@ -120,6 +121,17 @@ interface ChartDrawerProps {
   /** All markets, for the calculator's token picker. */
   rows: AssetRow[];
   onSelectCoin: (coin: string) => void;
+}
+
+function AssetNews({ coin, displayName }: { coin: string; displayName: string }) {
+  const { items, error } = useNews(`asset=${encodeURIComponent(coin)}&limit=6`);
+  return (
+    <NewsFeed
+      items={items}
+      error={error}
+      emptyText={`No recent headlines matched ${displayName} in the current feeds.`}
+    />
+  );
 }
 
 export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDrawerProps) {
@@ -476,6 +488,14 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
       {/* Orderbook War Arena above the fighting value blocks */}
       <OrderbookWarArena book={book} displayName={displayName} symbol={coin} markPx={row?.markPx ?? 0} />
       <FightingOrderbook book={book} displayName={displayName} />
+
+      {/* Per-asset news feed (real RSS headlines matched to this asset) */}
+      <section aria-label={`${displayName} news`} className="min-w-0 px-4 pb-2 pt-1">
+        <h3 className="pb-2 font-display text-[13px] font-bold uppercase tracking-wider text-zinc-200">
+          {displayName} News
+        </h3>
+        <AssetNews coin={coin} displayName={displayName} />
+      </section>
 
       <div className="mx-4 border-t border-[var(--of-border)]" />
 

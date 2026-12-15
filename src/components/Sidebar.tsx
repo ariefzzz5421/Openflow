@@ -6,6 +6,7 @@ import {
   Bitcoin,
   Gem,
   LayoutGrid,
+  Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
   Radar,
@@ -139,6 +140,7 @@ export default function Sidebar({
         {navBtn(view === "watchlist", () => onView("watchlist"), Star, "Watchlist", watchlistCount)}
         {navBtn(false, () => { window.location.href = "/scanner"; }, Radar, "Danger Scanner")}
         {navBtn(false, () => { window.location.href = "/leaderboard"; }, Trophy, "Leaderboard")}
+        {navBtn(false, () => { window.location.href = "/news"; }, Newspaper, "News")}
       </nav>
       {!collapsed && (
         <p className="px-5 pb-1 pt-4 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-600">
