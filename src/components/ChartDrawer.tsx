@@ -41,7 +41,6 @@ import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import RiskCalculator from "@/components/RiskCalculator";
 import FightingOrderbook from "@/components/FightingOrderbook";
 import OrderbookWarArena from "@/components/OrderbookWarArena";
-import PerpDangerScanner from "@/components/PerpDangerScanner";
 import LiquidityHeatmapOverlay from "@/components/LiquidityHeatmapOverlay";
 
 /* Canvas chart colours follow the site theme (data-theme on <html>). */
@@ -124,6 +123,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
   const [chartType, setChartType] = useState<ChartType>("candles");
   const [liquidityOn, setLiquidityOn] = useState(true);
   const [book, setBook] = useState<HlL2Book | null>(null);
+  const [candles, setCandles] = useState<HlCandle[]>([]);
   const priceContainerRef = useRef<HTMLDivElement | null>(null);
   const oiContainerRef = useRef<HTMLDivElement | null>(null);
   const priceChartRef = useRef<IChartApi | null>(null);
@@ -271,6 +271,7 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         const candles = await fetchCandles(coin, interval);
         if (cancelled || !priceSeriesRef.current) return;
         candlesRef.current = candles;
+        setCandles(candles);
         chartDataRef.current.price = candles.length;
         if (chartTypeRef.current === "line" || chartTypeRef.current === "area") {
           (priceSeriesRef.current as ISeriesApi<"Line">).setData(
@@ -420,8 +421,8 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
           type="button"
           onClick={() => setLiquidityOn((v) => !v)}
           aria-pressed={liquidityOn}
-          aria-label="Toggle orderbook liquidity heatmap overlay"
-          title="Orderbook liquidity heatmap"
+          aria-label="Toggle per-bar liquidity inside chart bars"
+          title="Liquidity inside each bar — current book depth by price"
           className={`ml-2 flex shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[11px] font-bold tabular-nums transition-colors ${
             liquidityOn
               ? "border-cyan-400/50 bg-cyan-400/10 text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.25)]"
@@ -450,12 +451,30 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
             <LiquidityHeatmapOverlay
               book={book}
               markPx={row?.markPx ?? 0}
+              candles={candles}
               priceToY={(px) =>
                 priceSeriesRef.current?.priceToCoordinate(px) ?? null
+              }
+              timeToX={(t) =>
+                priceChartRef.current?.timeScale().timeToCoordinate(t as UTCTimestamp) ?? null
+              }
+              barSpacing={() =>
+                priceChartRef.current?.timeScale().options().barSpacing ?? 6
               }
             />
           )}
         </div>
+        {liquidityOn && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-2 pt-1 font-mono text-[10px] tabular-nums text-zinc-500">
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-[2px] bg-emerald-500" /> Bid depth in bar
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-[2px] bg-red-500" /> Ask depth in bar
+            </span>
+            <span>Current book depth per bar, by price</span>
+          </p>
+        )}
         <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
           Open Interest (tracked, USD)
         </p>
@@ -468,12 +487,8 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
       </div>
 
       {/* Orderbook War Arena above the fighting value blocks */}
-      <OrderbookWarArena book={book} displayName={displayName} />
+      <OrderbookWarArena book={book} displayName={displayName} symbol={coin} markPx={row?.markPx ?? 0} />
       <FightingOrderbook book={book} displayName={displayName} />
-
-      <div className="mx-4 border-t border-[var(--of-border)]" />
-
-      {row && <PerpDangerScanner row={row} rows={rows} />}
 
       <div className="mx-4 border-t border-[var(--of-border)]" />
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { fmtUsd, type HlL2Book } from "@/lib/hyperliquid";
+import { fmtPrice, fmtUsd, type HlL2Book } from "@/lib/hyperliquid";
 
 /**
  * Orderbook War Arena — Dark 2.5D Isometric Pixel-Art battlefield above
@@ -321,12 +321,47 @@ function WhaleGolem({
   );
 }
 
+function PriceCounter({ symbol, price }: { symbol: string; price: number }) {
+  const [shown, setShown] = useState(price);
+  const [dir, setDir] = useState<1 | -1 | 0>(0);
+  const fromRef = useRef(price);
+  useEffect(() => {
+    if (!(price > 0)) return;
+    setDir(price > fromRef.current ? 1 : price < fromRef.current ? -1 : 0);
+    const from = fromRef.current;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 600);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setShown(from + (price - from) * eased);
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else fromRef.current = price;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [price]);
+  return (
+    <span
+      className={`font-mono text-[12px] font-bold tabular-nums transition-colors duration-300 ${
+        dir > 0 ? "text-emerald-300" : dir < 0 ? "text-red-300" : "text-zinc-100"
+      }`}
+    >
+      {symbol} {price > 0 ? fmtPrice(shown) : "—"}
+    </span>
+  );
+}
+
 export default function OrderbookWarArena({
   book,
   displayName,
+  symbol,
+  markPx,
 }: {
   book: HlL2Book | null;
   displayName: string;
+  symbol: string;
+  markPx: number;
 }) {
   const [warView, setWarView] = useState(true);
   const [inView, setInView] = useState(true);
@@ -419,6 +454,13 @@ export default function OrderbookWarArena({
 
   return (
     <div className="min-w-0 px-4 pt-3">
+      {/* Toggle in its own row above the arena so nothing covers the canvas */}
+      <div className="flex min-w-0 items-center justify-between gap-3 pb-2">
+        <span className="truncate font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+          Orderbook War Arena
+        </span>
+        {toggle}
+      </div>
       <div
         ref={arenaRef}
         className={`relative h-48 w-full min-w-0 overflow-hidden rounded-xl border border-[#1E293B] bg-[#07090C] sm:h-56 ${
@@ -427,17 +469,22 @@ export default function OrderbookWarArena({
         role="img"
         aria-label={`Pixel war arena for ${displayName}: bids ${fmtUsd(bids.usd)} (${bidShare.toFixed(0)}%) versus asks ${fmtUsd(asks.usd)} (${askShare.toFixed(0)}%), largest walls ${fmtUsd(bids.maxLevelUsd)} bid and ${fmtUsd(asks.maxLevelUsd)} ask`}
       >
-        <div className="absolute inset-x-0 top-0 z-10 flex min-w-0 items-start justify-between gap-2 p-2.5">
-          <span className="font-mono text-[10px] font-bold tabular-nums tracking-wider" style={{ color: BID }}>
+        <div className="absolute inset-x-0 top-0 z-10 flex min-w-0 items-start justify-between gap-2 px-3 pt-2.5">
+          <span className="whitespace-nowrap font-mono text-[10px] font-bold tabular-nums tracking-wider" style={{ color: BID }}>
             BIDS {fmtUsd(bids.usd)} · {bidShare.toFixed(0)}%
           </span>
-          {toggle}
-          <span className="font-mono text-[10px] font-bold tabular-nums tracking-wider" style={{ color: ASK }}>
+          <span className="whitespace-nowrap font-mono text-[10px] font-bold tabular-nums tracking-wider" style={{ color: ASK }}>
             {askShare.toFixed(0)}% · {fmtUsd(asks.usd)} ASKS
           </span>
         </div>
+        {/* Live price, centre bottom of the arena */}
+        <div className="absolute inset-x-0 bottom-2 z-10 flex justify-center">
+          <span className="rounded-full border border-[#1E293B] bg-[#07090C]/85 px-3 py-1">
+            <PriceCounter symbol={symbol} price={markPx} />
+          </span>
+        </div>
 
-        <svg viewBox="0 0 600 224" className="h-full w-full" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <svg viewBox="0 0 600 224" className="h-full w-full" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>
             <radialGradient id="war-glow-bid" cx="0.12" cy="0.75" r="0.55">
               <stop offset="0%" stopColor={BID} stopOpacity="0.12" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Bitcoin, Gem, LayoutGrid, RotateCcw, TrendingUp } from "lucide-react";
 import CoinIcon from "@/components/CoinIcon";
@@ -75,6 +75,12 @@ export default function SectorOpenInterestChart({
 }) {
   const [mode, setMode] = useState<"pct" | "usd">("pct");
   const [hovered, setHovered] = useState<SectorKey | null>(null);
+  /* Drag/scrub across the stacked bar: pointer position picks the sector,
+     tooltip follows, release locks the filter. */
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const draggingRef = useRef(false);
+  const suppressClickRef = useRef(0);
+  const [scrub, setScrub] = useState<{ key: SectorKey; xPct: number } | null>(null);
   const [view, setView] = useState<"all" | SectorKey>("all");
   const selectView = (v: "all" | SectorKey) => {
     setView(v);
@@ -104,6 +110,18 @@ export default function SectorOpenInterestChart({
     return { stats: SECTORS.map((s) => ({ ...s, ...byKey.get(s.key)! })), totalOi: total };
   }, [rows]);
 
+  const sectorAt = (clientX: number): { key: SectorKey; xPct: number } | null => {
+    const el = barRef.current;
+    if (!el || rows.length === 0) return null;
+    const rect = el.getBoundingClientRect();
+    const xPct = Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100));
+    let acc = 0;
+    for (const st of stats) {
+      acc += st.sharePct;
+      if (xPct <= acc) return { key: st.key, xPct };
+    }
+    return { key: stats[stats.length - 1].key, xPct };
+  };
   const toggle = (key: SectorKey) =>
     selectView(activeSector === key ? "all" : key);
   useEffect(() => {
@@ -124,7 +142,7 @@ export default function SectorOpenInterestChart({
     >
       {/* Header */}
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 className="font-display text-[12px] font-bold uppercase tracking-wider text-zinc-200">
+        <h2 className="w-full font-display text-[12px] font-bold uppercase tracking-wider text-zinc-200 sm:w-auto">
           Open Interest Allocation by Sector
         </h2>
         <span className="font-mono text-[12px] tabular-nums text-zinc-500">
@@ -171,11 +189,51 @@ export default function SectorOpenInterestChart({
         </div>
       </div>
 
-      {/* Segmented stacked allocation bar */}
+      {/* Segmented stacked allocation bar — drag/scrub to inspect, release to lock */}
+      <div className="relative mt-3 min-w-0">
+        {scrub && (() => {
+          const st = stats.find((x) => x.key === scrub.key)!;
+          return (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-9 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-zinc-500/30 bg-zinc-900 px-2 py-1 font-mono text-[10px] font-bold tabular-nums text-zinc-100 shadow-lg"
+              style={{ left: `${Math.min(88, Math.max(12, scrub.xPct))}%` }}
+            >
+              <span style={{ color: st.color }}>{st.label}</span>
+              {" · "}
+              {mode === "pct" ? `${st.sharePct.toFixed(1)}% · ${fmtUsd(st.oiUsd)}` : `${fmtUsd(st.oiUsd)} · ${st.sharePct.toFixed(1)}%`}
+            </div>
+          );
+        })()}
       <div
-        className="mt-3 flex h-9 w-full min-w-0 gap-1"
+        ref={barRef}
+        className="flex h-9 w-full min-w-0 cursor-ew-resize touch-pan-y select-none gap-1"
         role="group"
-        aria-label="Sector share bar"
+        aria-label="Sector share bar — drag to inspect a sector, release to filter"
+        onPointerDown={(e) => {
+          const hit = sectorAt(e.clientX);
+          if (!hit) return;
+          draggingRef.current = true;
+          (e.currentTarget as HTMLDivElement).setPointerCapture(e.pointerId);
+          setScrub(hit);
+          setHovered(hit.key);
+        }}
+        onPointerMove={(e) => {
+          if (!draggingRef.current) return;
+          const hit = sectorAt(e.clientX);
+          if (hit) { setScrub(hit); setHovered(hit.key); }
+        }}
+        onPointerUp={(e) => {
+          if (!draggingRef.current) return;
+          draggingRef.current = false;
+          const hit = sectorAt(e.clientX);
+          setScrub(null);
+          if (hit) {
+            suppressClickRef.current = Date.now();
+            selectView(hit.key);
+          }
+        }}
+        onPointerCancel={() => { draggingRef.current = false; setScrub(null); }}
       >
         {stats.map((s) => {
           const highlighted = hovered === s.key || activeSector === s.key;
@@ -188,9 +246,12 @@ export default function SectorOpenInterestChart({
               type="button"
               aria-pressed={activeSector === s.key}
               aria-label={`${s.label}: ${s.sharePct.toFixed(1)}% of open interest, ${fmtUsd(s.oiUsd)}`}
-              onClick={() => toggle(s.key)}
+              onClick={() => {
+                if (Date.now() - suppressClickRef.current < 350) return;
+                toggle(s.key);
+              }}
               onMouseEnter={() => setHovered(s.key)}
-              onMouseLeave={() => setHovered(null)}
+              onMouseLeave={() => { if (!draggingRef.current) setHovered(null); }}
               onFocus={() => setHovered(s.key)}
               onBlur={() => setHovered(null)}
               initial={false}
@@ -217,6 +278,7 @@ export default function SectorOpenInterestChart({
             </motion.button>
           );
         })}
+      </div>
       </div>
 
       {/* Sector cards */}

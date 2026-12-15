@@ -193,9 +193,11 @@ const SAMPLES: SampleProfile[] = [
 export default function PerpDangerScanner({
   row,
   rows,
+  initialAddress,
 }: {
   row: AssetRow;
   rows: AssetRow[];
+  initialAddress?: string;
 }) {
   const [input, setInput] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -205,6 +207,7 @@ export default function PerpDangerScanner({
   const blurTimer = useRef<number | null>(null);
 
   const result = useMemo(() => (wallet ? scoreWallet(wallet) : null), [wallet]);
+  const autoScannedRef = useRef(false);
 
   const runSample = (sample: SampleProfile) => {
     setPreviewOpen(false);
@@ -281,6 +284,14 @@ export default function PerpDangerScanner({
       setLoading(false);
     }
   };
+
+  /* Prefill from /scanner?address=0x… — scan once markets are loaded. */
+  useEffect(() => {
+    if (!initialAddress || autoScannedRef.current || rows.length === 0) return;
+    autoScannedRef.current = true;
+    void scan(initialAddress);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialAddress, rows.length]);
 
   return (
     <section aria-label="Perp position and FOMO risk scanner" className="min-w-0 p-4">

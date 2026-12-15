@@ -151,8 +151,27 @@ export async function GET(req: Request) {
       demo: false,
     });
 
+    /* Real account/PnL history from the public portfolio endpoint. */
+    let portfolio: { period: string; pnl: [number, number][]; accountValue: [number, number][] }[] = [];
+    try {
+      const raw = await hlInfo<[string, { accountValueHistory: [number, string][]; pnlHistory: [number, string][] }][]>({
+        type: "portfolio",
+        user: address,
+      });
+      portfolio = raw
+        .filter(([period]) => ["day", "week", "month", "allTime"].includes(period))
+        .map(([period, d]) => ({
+          period,
+          pnl: (d.pnlHistory ?? []).map(([t, v]) => [t, parseFloat(v)] as [number, number]),
+          accountValue: (d.accountValueHistory ?? []).map(([t, v]) => [t, parseFloat(v)] as [number, number]),
+        }));
+    } catch {
+      portfolio = [];
+    }
+
     return NextResponse.json({
       address,
+      portfolio,
       accountValue,
       totalMarginUsed,
       positions,
