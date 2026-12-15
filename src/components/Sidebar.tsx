@@ -9,8 +9,6 @@ import {
   Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
-  Radar,
-  Search,
   Star,
   TrendingUp,
   Trophy,
@@ -18,60 +16,9 @@ import {
   X,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
-import { SCANNER_QUICK_PICKS } from "@/lib/scanner-wallets";
 import type { SectorKey } from "@/components/SectorOpenInterestChart";
 
 export type HomeView = "markets" | "watchlist";
-
-function ProfileSearch({ collapsed }: { collapsed: boolean }) {
-  const [q, setQ] = useState("");
-  const search = (address: string) => {
-    const target = address.trim();
-    if (!target) return;
-    window.location.href = `/wallet/${encodeURIComponent(target)}`;
-  };
-  if (collapsed) return null;
-  return (
-    <div className="min-w-0 px-3 pb-3">
-      <p className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-        <Wallet className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> Profile Search
-      </p>
-      <div className="mt-2 flex min-w-0 gap-1.5">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && search(q)}
-          placeholder="Search 0x wallet address..."
-          aria-label="Search Hyperliquid wallet address"
-          spellCheck={false}
-          autoComplete="off"
-          className="min-w-0 flex-1 rounded-lg border border-[var(--of-border)] bg-[var(--of-surface)] px-2.5 py-1.5 font-mono text-[11px] text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-emerald-400/50"
-        />
-        <button
-          type="button"
-          onClick={() => search(q)}
-          aria-label="Open wallet in Danger Scanner"
-          className="shrink-0 rounded-lg bg-emerald-500/90 p-2 text-white transition-colors hover:bg-emerald-400"
-        >
-          <Search className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="mt-2 flex min-w-0 flex-wrap gap-1.5" role="group" aria-label="Sample traders">
-        {SCANNER_QUICK_PICKS.map((pick) => (
-          <button
-            key={pick.label}
-            type="button"
-            title={`${pick.blurb} · ${pick.address}`}
-            onClick={() => search(pick.address)}
-            className="rounded-full border border-[var(--of-border)] bg-[var(--of-surface)] px-2 py-1 font-mono text-[10px] font-semibold text-zinc-400 transition-colors hover:border-emerald-400/40 hover:text-emerald-300"
-          >
-            {pick.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 const SECTOR_LINKS: { key: SectorKey | null; label: string; Icon: typeof Bitcoin }[] = [
   { key: null, label: "All Sectors", Icon: LayoutGrid },
@@ -141,7 +88,7 @@ export default function Sidebar({
       <nav aria-label="Primary" className="flex flex-col gap-1 px-3">
         {navBtn(view === "markets", () => onView("markets"), BarChart3, "Markets")}
         {navBtn(view === "watchlist", () => onView("watchlist"), Star, "Watchlist", watchlistCount)}
-        {navBtn(false, () => { window.location.href = "/scanner"; }, Radar, "Danger Scanner")}
+        {navBtn(false, () => { window.location.href = "/profile-search"; }, Wallet, "Profile Search")}
         {navBtn(false, () => { window.location.href = "/leaderboard"; }, Trophy, "Leaderboard")}
         {navBtn(false, () => { window.location.href = "/news"; }, Newspaper, "News")}
       </nav>
@@ -155,14 +102,6 @@ export default function Sidebar({
           navBtn(sector === s.key && view === "markets", () => { onSector(s.key); onView("markets"); }, s.Icon, s.label),
         )}
       </nav>
-      <div className="mt-4 border-t border-[var(--of-border)] pt-3">
-        <ProfileSearch collapsed={collapsed} />
-      </div>
-      {!collapsed && (
-        <p className="mt-auto px-5 pt-3 text-[10px] leading-snug text-zinc-600">
-          Watchlist is local to this browser. Account sync setup comes later.
-        </p>
-      )}
     </div>
   );
 

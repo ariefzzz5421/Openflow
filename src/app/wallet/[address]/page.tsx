@@ -2,7 +2,7 @@
 
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Copy, Check, ExternalLink, Maximize2, Radar } from "lucide-react";
+import { ArrowLeft, Copy, Check, ExternalLink, Maximize2, Wallet } from "lucide-react";
 import CoinIcon from "@/components/CoinIcon";
 import ThemeToggle from "@/components/ThemeToggle";
 import { fetchCandles, fmtPct, fmtPrice, fmtUsd, fmtUsdFull } from "@/lib/hyperliquid";
@@ -324,8 +324,8 @@ export default function WalletPage({ params }: { params: Promise<{ address: stri
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Screener
           </Link>
           <span className="font-display text-[15px] font-bold tracking-tight text-zinc-50">OPENFLOW</span>
-          <Link href="/scanner" className="hidden items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500 hover:text-zinc-200 sm:inline-flex">
-            <Radar className="h-3.5 w-3.5" aria-hidden="true" /> Danger Scanner
+          <Link href="/profile-search" className="hidden items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-500 hover:text-zinc-200 sm:inline-flex">
+            <Wallet className="h-3.5 w-3.5" aria-hidden="true" /> Profile Search
           </Link>
           <span className="ml-auto"><ThemeToggle /></span>
         </div>
@@ -338,7 +338,7 @@ export default function WalletPage({ params }: { params: Promise<{ address: stri
             <p className="mt-2 break-all font-mono text-[12px] text-zinc-500">{address}</p>
             <p className="mt-2 text-[13px] text-zinc-400">
               Address must be 0x followed by 40 hex characters.{" "}
-              <Link href="/scanner" className="font-semibold text-emerald-400 hover:underline">Open the Danger Scanner</Link>
+              <Link href="/profile-search" className="font-semibold text-emerald-400 hover:underline">Open Profile Search</Link>
             </p>
           </div>
         ) : (
