@@ -44,7 +44,7 @@ export default function IntegrationsBar() {
   return (
     <section
       aria-label="Apps and wallets with Hyperliquid perps trading"
-      className="flex items-center gap-3 border-b border-[#27272a] bg-[#0c0c0e] px-4 py-2"
+      className="flex min-w-0 items-center gap-3 border-t border-[#27272a] bg-[#0c0c0e] px-4 py-2"
     >
       <span className="hidden shrink-0 items-center gap-1.5 font-mono text-[10px] font-bold tracking-wider text-zinc-500 min-[420px]:inline-flex">
         <HypeMark size={14} />

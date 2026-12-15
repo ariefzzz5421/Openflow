@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from "lucide-react";
 import CoinIcon, { HypeMark } from "@/components/CoinIcon";
+import { sectorOf, type SectorKey } from "@/components/SectorOpenInterestChart";
 import {
   fmtPct,
   fmtPrice,
@@ -79,6 +80,8 @@ interface ScreenerTableProps {
   query: string;
   selected: string;
   onSelect: (coin: string) => void;
+  /** Sector locked from the OI allocation chart; null = all sectors. */
+  sector?: SectorKey | null;
 }
 
 export default function ScreenerTable({
@@ -86,6 +89,7 @@ export default function ScreenerTable({
   query,
   selected,
   onSelect,
+  sector = null,
 }: ScreenerTableProps) {
   const [filter, setFilter] = useState<SignalFilter>("ALL");
   const [classFilter, setClassFilter] = useState<ClassFilter>("ALL");
@@ -99,6 +103,7 @@ export default function ScreenerTable({
       if (hideIlliquid && r.signal === "ILLIQUID") return false;
       if (filter !== "ALL" && r.signal !== filter) return false;
       if (classFilter !== "ALL" && r.assetClass !== classFilter) return false;
+      if (sector !== null && sectorOf(r) !== sector) return false;
       if (q && !r.displayName.includes(q) && !r.coin.includes(q)) return false;
       return true;
     });
@@ -113,7 +118,7 @@ export default function ScreenerTable({
       return (an - bn) * sortDir;
     });
     return sorted;
-  }, [rows, query, filter, classFilter, hideIlliquid, sortKey, sortDir]);
+  }, [rows, query, filter, classFilter, sector, hideIlliquid, sortKey, sortDir]);
 
   const toggleSort = (key: SortKey) => {
     if (key === sortKey) {

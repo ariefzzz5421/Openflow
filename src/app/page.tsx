@@ -9,6 +9,9 @@ import ScreenerTable from "@/components/ScreenerTable";
 import { HypeMark } from "@/components/CoinIcon";
 import IntegrationsBar from "@/components/IntegrationsBar";
 import SectorTape from "@/components/SectorTape";
+import SectorOpenInterestChart, {
+  type SectorKey,
+} from "@/components/SectorOpenInterestChart";
 
 function Logo() {
   return (
@@ -40,6 +43,7 @@ export default function HomePage() {
     router.push(`/asset/${encodeURIComponent(coin)}`);
   };
   const [query, setQuery] = useState("");
+  const [sector, setSector] = useState<SectorKey | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   /* "/" focuses the quick search from anywhere. */
@@ -58,36 +62,11 @@ export default function HomePage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const pulseClass =
-    screener.status === "live"
-      ? "bg-emerald-400 pulse-live"
-      : screener.status === "error"
-        ? "bg-red-400"
-        : "bg-amber-400";
-  const statusLabel =
-    screener.status === "live"
-      ? "LIVE"
-      : screener.status === "error"
-        ? "RETRYING"
-        : "CONNECTING";
-
   return (
     <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
       {/* Top status bar */}
       <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[#27272a] bg-[#0c0c0e] px-4 py-2.5">
         <Logo />
-        <span className="inline-flex items-center gap-2 font-mono text-[11px] font-semibold tabular-nums tracking-wider text-zinc-400">
-          <span className={`h-2 w-2 rounded-full ${pulseClass}`} aria-hidden="true" />
-          {statusLabel}
-          {screener.lastSync && (
-            <span className="font-normal text-zinc-500">
-              · synced{" "}
-              {new Date(screener.lastSync).toLocaleTimeString("en-GB", {
-                hour12: false,
-              })}
-            </span>
-          )}
-        </span>
         <span className="hidden items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-zinc-400 sm:inline-flex">
           <HypeMark size={16} />
           HYPERLIQUID PERPS
@@ -128,7 +107,11 @@ export default function HomePage() {
 
       <SectorTape rows={screener.rows} onSelectCoin={goAsset} />
 
-      <IntegrationsBar />
+      <SectorOpenInterestChart
+        rows={screener.rows}
+        activeSector={sector}
+        onSelectSector={setSector}
+      />
 
       {/* Screener — rows open the per-asset endpoint */}
       <main className="flex min-h-0 flex-1 flex-col p-3">
@@ -141,9 +124,15 @@ export default function HomePage() {
             query={query}
             selected={selected}
             onSelect={goAsset}
+            sector={sector}
           />
         </section>
       </main>
+
+      {/* Trade On wallet tape lives in the footer */}
+      <footer className="shrink-0">
+        <IntegrationsBar />
+      </footer>
     </div>
   );
 }

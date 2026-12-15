@@ -15,7 +15,6 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import {
-  BookOpen,
   ChartArea,
   ChartCandlestick,
   ChartColumn,
@@ -30,7 +29,6 @@ import {
   fmtPct,
   fmtPrice,
   fmtUsd,
-  fmtUsdFull,
   type AssetRow,
   type CandleInterval,
   type HlCandle,
@@ -38,6 +36,8 @@ import {
 } from "@/lib/hyperliquid";
 import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import RiskCalculator from "@/components/RiskCalculator";
+import FightingOrderbook from "@/components/FightingOrderbook";
+import PerpDangerScanner from "@/components/PerpDangerScanner";
 
 const CHART_THEME = {
   layout: {
@@ -308,41 +308,6 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
     };
   }, [coin]);
 
-  const { asks, bids, spreadPct, bidUsdTotal, askUsdTotal } = useMemo(() => {
-    if (!book) {
-      return {
-        asks: [],
-        bids: [],
-        spreadPct: null as number | null,
-        bidUsdTotal: 0,
-        askUsdTotal: 0,
-      };
-    }
-    const [bidLevels, askLevels] = book.levels;
-    const topBids = bidLevels.slice(0, 10);
-    const topAsks = askLevels.slice(0, 10);
-    let spread: number | null = null;
-    if (topBids.length > 0 && topAsks.length > 0) {
-      const bestBid = parseFloat(topBids[0].px);
-      const bestAsk = parseFloat(topAsks[0].px);
-      const mid = (bestBid + bestAsk) / 2;
-      if (mid > 0) spread = ((bestAsk - bestBid) / mid) * 100;
-    }
-    const sumUsd = (levels: { px: string; sz: string }[]) =>
-      levels.reduce((acc, l) => acc + parseFloat(l.px) * parseFloat(l.sz), 0);
-    return {
-      asks: topAsks,
-      bids: topBids,
-      spreadPct: spread,
-      bidUsdTotal: sumUsd(bidLevels),
-      askUsdTotal: sumUsd(askLevels),
-    };
-  }, [book]);
-
-  const depthTotal = bidUsdTotal + askUsdTotal;
-  const bidShare = depthTotal > 0 ? (bidUsdTotal / depthTotal) * 100 : 50;
-  const askShare = 100 - bidShare;
-
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       {/* Drawer header */}
@@ -438,104 +403,12 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         )}
       </div>
 
-      {/* Mini L2 book */}
-      <section aria-label="Order book" className="p-4">
-        <h3 className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-300">
-          <span className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-sky-400" aria-hidden="true" />
-            Order Book
-          </span>
-          {spreadPct !== null && (
-            <span className="font-mono text-[11px] font-medium normal-case tabular-nums tracking-normal text-zinc-400">
-              Spread {spreadPct.toFixed(3)}%
-            </span>
-          )}
-        </h3>
-        <div className="mt-3 font-mono text-xs tabular-nums">
-          <div className="flex justify-between pb-1 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
-            <span className="w-20">Price</span>
-            <span className="w-20 text-right">Size ({displayName})</span>
-            <span className="w-24 text-right">Value (USD)</span>
-          </div>
-          {[...asks].reverse().map((lvl, i) => (
-            <div key={`a-${i}`} className="flex justify-between py-0.5">
-              <span className="w-20 text-red-400">{fmtPrice(parseFloat(lvl.px))}</span>
-              <span className="w-20 text-right text-zinc-300">
-                {parseFloat(lvl.sz).toLocaleString("en-US")}
-              </span>
-              <span className="w-24 text-right text-zinc-400">
-                {fmtUsdFull(parseFloat(lvl.px) * parseFloat(lvl.sz))}
-              </span>
-            </div>
-          ))}
-          <div className="my-1.5 border-t border-dashed border-[#27272a]" />
-          {bids.map((lvl, i) => (
-            <div key={`b-${i}`} className="flex justify-between py-0.5">
-              <span className="w-20 text-emerald-400">{fmtPrice(parseFloat(lvl.px))}</span>
-              <span className="w-20 text-right text-zinc-300">
-                {parseFloat(lvl.sz).toLocaleString("en-US")}
-              </span>
-              <span className="w-24 text-right text-zinc-400">
-                {fmtUsdFull(parseFloat(lvl.px) * parseFloat(lvl.sz))}
-              </span>
-            </div>
-          ))}
-          {asks.length === 0 && bids.length === 0 && (
-            <p className="py-3 text-center font-sans text-xs text-zinc-600">
-              Loading book…
-            </p>
-          )}
-        </div>
+      {/* Fighting order book + FOMO danger scanner */}
+      <FightingOrderbook book={book} displayName={displayName} />
 
-        {/* Stacked depth bar with data labels (all returned levels, USD) */}
-        {depthTotal > 0 && (
-          <div className="mt-4">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              Book Depth — Bids vs Asks (USD)
-            </p>
-            <div
-              className="mt-2 flex h-7 w-full overflow-hidden rounded-lg font-mono text-[10px] font-semibold tabular-nums"
-              role="img"
-              aria-label={`Bid depth ${fmtUsd(bidUsdTotal)} (${bidShare.toFixed(1)}%), ask depth ${fmtUsd(askUsdTotal)} (${askShare.toFixed(1)}%)`}
-            >
-              <div
-                className="flex items-center justify-start bg-emerald-500/25 pl-2 text-emerald-300"
-                style={{ width: `${bidShare}%` }}
-              >
-                {bidShare >= 22 && (
-                  <span className="whitespace-nowrap">
-                    {fmtUsd(bidUsdTotal)} · {bidShare.toFixed(0)}%
-                  </span>
-                )}
-              </div>
-              <div
-                className="flex items-center justify-end bg-red-500/25 pr-2 text-red-300"
-                style={{ width: `${askShare}%` }}
-              >
-                {askShare >= 22 && (
-                  <span className="whitespace-nowrap">
-                    {askShare.toFixed(0)}% · {fmtUsd(askUsdTotal)}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="mt-1.5 flex justify-between font-mono text-[10px] tabular-nums text-zinc-500">
-              <span>
-                Bids{" "}
-                {bidShare < 22
-                  ? `${fmtUsd(bidUsdTotal)} · ${bidShare.toFixed(0)}%`
-                  : fmtUsd(bidUsdTotal)}
-              </span>
-              <span>
-                Asks{" "}
-                {askShare < 22
-                  ? `${askShare.toFixed(0)}% · ${fmtUsd(askUsdTotal)}`
-                  : fmtUsd(askUsdTotal)}
-              </span>
-            </div>
-          </div>
-        )}
-      </section>
+      <div className="mx-4 border-t border-[#27272a]" />
+
+      {row && <PerpDangerScanner row={row} rows={rows} />}
 
       <div className="mx-4 border-t border-[#27272a]" />
 
