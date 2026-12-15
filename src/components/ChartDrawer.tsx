@@ -21,7 +21,9 @@ import {
   ChartLine,
   ChevronDown,
   Expand,
+  Star,
 } from "lucide-react";
+import { useWatchlist } from "@/hooks/useWatchlist";
 import {
   CANDLE_INTERVALS,
   fetchCandles,
@@ -37,6 +39,7 @@ import {
 import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import RiskCalculator from "@/components/RiskCalculator";
 import FightingOrderbook from "@/components/FightingOrderbook";
+import OrderbookWarArena from "@/components/OrderbookWarArena";
 import PerpDangerScanner from "@/components/PerpDangerScanner";
 
 /* Canvas chart colours follow the site theme (data-theme on <html>). */
@@ -113,6 +116,7 @@ interface ChartDrawerProps {
 
 export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDrawerProps) {
   const coin = row?.coin ?? "BTC";
+  const watchlist = useWatchlist();
   const displayName = row?.displayName ?? coin;
   const [interval, setInterval] = useState<CandleInterval>("15m");
   const [chartType, setChartType] = useState<ChartType>("candles");
@@ -337,6 +341,15 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         <div className="min-w-0">
           <h2 className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-zinc-50">
             <CoinIcon coin={coin} size={28} />
+            <button
+              type="button"
+              aria-label={watchlist.has(coin) ? "Remove from watchlist" : "Add to watchlist"}
+              aria-pressed={watchlist.has(coin)}
+              onClick={() => watchlist.toggle(coin)}
+              className="shrink-0 rounded-lg border border-[var(--of-border)] p-1.5 text-zinc-500 transition-colors hover:text-amber-400"
+            >
+              <Star className={`h-4 w-4 ${watchlist.has(coin) ? "fill-amber-400 text-amber-400" : ""}`} aria-hidden="true" />
+            </button>
             <span className="truncate">
               {displayName}
               <span className="ml-2 inline-flex translate-y-[-2px] items-center gap-1 rounded-full border border-[var(--of-border)] bg-[var(--of-bg)] px-2 py-0.5 align-middle font-mono text-[9px] font-semibold tracking-wider text-zinc-400">
@@ -425,7 +438,8 @@ export default function ChartDrawer({ row, oiData, rows, onSelectCoin }: ChartDr
         )}
       </div>
 
-      {/* Fighting order book + FOMO danger scanner */}
+      {/* Orderbook War Arena above the fighting value blocks */}
+      <OrderbookWarArena book={book} displayName={displayName} />
       <FightingOrderbook book={book} displayName={displayName} />
 
       <div className="mx-4 border-t border-[var(--of-border)]" />

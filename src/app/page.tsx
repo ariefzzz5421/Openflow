@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Menu, Search, Star } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useHyperliquidScreener } from "@/hooks/useHyperliquidScreener";
 import { fmtUsd } from "@/lib/hyperliquid";
@@ -10,6 +10,8 @@ import { HypeMark } from "@/components/CoinIcon";
 import IntegrationsBar from "@/components/IntegrationsBar";
 import SectorTape from "@/components/SectorTape";
 import ThemeToggle from "@/components/ThemeToggle";
+import Sidebar, { type HomeView } from "@/components/Sidebar";
+import { useWatchlist } from "@/hooks/useWatchlist";
 import SectorOpenInterestChart, {
   type SectorKey,
 } from "@/components/SectorOpenInterestChart";
@@ -45,6 +47,9 @@ export default function HomePage() {
   };
   const [query, setQuery] = useState("");
   const [sector, setSector] = useState<SectorKey | null>(null);
+  const [view, setView] = useState<HomeView>("markets");
+  const [mobileNav, setMobileNav] = useState(false);
+  const watchlist = useWatchlist();
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   /* "/" focuses the quick search from anywhere. */
@@ -64,9 +69,27 @@ export default function HomePage() {
   }, []);
 
   return (
-    <div className="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+    <div className="flex min-h-dvh lg:h-dvh lg:overflow-hidden">
+      <Sidebar
+        view={view}
+        onView={setView}
+        watchlistCount={watchlist.coins.length}
+        sector={sector}
+        onSector={setSector}
+        mobileOpen={mobileNav}
+        onCloseMobile={() => setMobileNav(false)}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
       {/* Top status bar */}
       <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-[var(--of-border)] bg-[var(--of-header)] px-4 py-2.5">
+        <button
+          type="button"
+          onClick={() => setMobileNav(true)}
+          aria-label="Open menu"
+          className="rounded-lg border border-[var(--of-border)] p-2 text-zinc-400 md:hidden"
+        >
+          <Menu className="h-4 w-4" aria-hidden="true" />
+        </button>
         <Logo />
         <span className="hidden items-center gap-1.5 font-mono text-[11px] font-semibold tracking-wider text-zinc-400 sm:inline-flex">
           <HypeMark size={16} />
@@ -123,12 +146,31 @@ export default function HomePage() {
           aria-label="Momentum and open interest screener"
           className="flex min-h-[480px] flex-col overflow-hidden rounded-2xl border border-[var(--of-border)] bg-[var(--of-surface)] lg:min-h-0"
         >
+          {view === "watchlist" && (
+            <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-[var(--of-border)] px-4 py-2.5">
+              <Star className="h-4 w-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+              <span className="font-display text-[13px] font-bold tracking-tight text-zinc-100">
+                Watchlist
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-zinc-500">
+                {watchlist.coins.length} saved · local to this browser
+              </span>
+              <button
+                type="button"
+                onClick={() => setView("markets")}
+                className="ml-auto rounded-full bg-zinc-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300 ring-1 ring-zinc-500/25 hover:text-zinc-50"
+              >
+                All markets
+              </button>
+            </div>
+          )}
           <ScreenerTable
             rows={screener.rows}
             query={query}
             selected={selected}
             onSelect={goAsset}
-            sector={sector}
+            sector={view === "watchlist" ? null : sector}
+            watchlistOnly={view === "watchlist"}
           />
         </section>
       </main>
@@ -137,6 +179,7 @@ export default function HomePage() {
       <footer className="shrink-0">
         <IntegrationsBar />
       </footer>
+      </div>
     </div>
   );
 }

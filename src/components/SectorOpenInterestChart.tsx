@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { RotateCcw } from "lucide-react";
+import { Bitcoin, Gem, LayoutGrid, RotateCcw, TrendingUp } from "lucide-react";
+import CoinIcon from "@/components/CoinIcon";
 import { fmtUsd, type AssetRow } from "@/lib/hyperliquid";
 
 /**
@@ -26,6 +27,7 @@ const SECTORS: {
   sub: string;
   color: string;
   ring: string;
+  Icon: typeof Bitcoin;
 }[] = [
   {
     key: "crypto",
@@ -33,6 +35,7 @@ const SECTORS: {
     sub: "Native perp markets",
     color: "#10B981",
     ring: "ring-emerald-400/60",
+    Icon: Bitcoin,
   },
   {
     key: "stocks",
@@ -40,6 +43,7 @@ const SECTORS: {
     sub: "Stocks · Indices · FX · Pre-IPO",
     color: "#3B82F6",
     ring: "ring-blue-400/60",
+    Icon: TrendingUp,
   },
   {
     key: "commodities",
@@ -47,6 +51,7 @@ const SECTORS: {
     sub: "Metals · Energy",
     color: "#F59E0B",
     ring: "ring-amber-400/60",
+    Icon: Gem,
   },
 ];
 
@@ -70,6 +75,11 @@ export default function SectorOpenInterestChart({
 }) {
   const [mode, setMode] = useState<"pct" | "usd">("pct");
   const [hovered, setHovered] = useState<SectorKey | null>(null);
+  const [view, setView] = useState<"all" | SectorKey>("all");
+  const selectView = (v: "all" | SectorKey) => {
+    setView(v);
+    onSelectSector(v === "all" ? null : v);
+  };
 
   const { stats, totalOi } = useMemo(() => {
     const byKey = new Map<SectorKey, SectorStat>(
@@ -95,7 +105,17 @@ export default function SectorOpenInterestChart({
   }, [rows]);
 
   const toggle = (key: SectorKey) =>
-    onSelectSector(activeSector === key ? null : key);
+    selectView(activeSector === key ? "all" : key);
+  useEffect(() => {
+    setView(activeSector ?? "all");
+  }, [activeSector]);
+  const topAssets = useMemo(() => {
+    if (view === "all") return [];
+    return rows
+      .filter((r) => sectorOf(r) === view)
+      .sort((a, b) => b.oiUsd - a.oiUsd)
+      .slice(0, 6);
+  }, [rows, view]);
 
   return (
     <section
@@ -116,7 +136,7 @@ export default function SectorOpenInterestChart({
         {activeSector && (
           <button
             type="button"
-            onClick={() => onSelectSector(null)}
+            onClick={() => selectView("all")}
             className="inline-flex items-center gap-1.5 rounded-full border border-zinc-500/30 bg-zinc-500/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-300 transition-colors hover:text-zinc-50"
           >
             <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -217,10 +237,12 @@ export default function SectorOpenInterestChart({
             >
               <span className="flex min-w-0 items-center gap-2">
                 <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: s.color }}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"
+                  style={{ backgroundColor: `${s.color}26`, color: s.color, boxShadow: `inset 0 0 0 1px ${s.color}55, 0 0 12px ${s.color}33` }}
                   aria-hidden="true"
-                />
+                >
+                  <s.Icon className="h-4 w-4" />
+                </span>
                 <span className="truncate font-display text-[13px] font-bold tracking-tight text-zinc-100">
                   {s.label}
                 </span>
@@ -248,7 +270,7 @@ export default function SectorOpenInterestChart({
               <span className="mt-2 flex min-w-0 items-center gap-2">
                 {s.top ? (
                   <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-zinc-500/10 px-2 py-0.5 font-mono text-[10px] tabular-nums text-zinc-300 ring-1 ring-zinc-500/25">
-                    Top: {s.top.displayName} · {fmtUsd(s.top.oiUsd)}
+                    <CoinIcon coin={s.top.coin} size={14} /> Top: {s.top.displayName} · {fmtUsd(s.top.oiUsd)}
                   </span>
                 ) : (
                   <span className="font-mono text-[10px] text-zinc-600">Top: —</span>
@@ -260,6 +282,51 @@ export default function SectorOpenInterestChart({
             </button>
           );
         })}
+      </div>
+
+      {/* All Sectors / per-sector OI views */}
+      <div className="mt-3 min-w-0 rounded-xl border border-[var(--of-border)] bg-[var(--of-surface-2)] p-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5" role="tablist" aria-label="Sector OI view">
+          <button type="button" role="tab" aria-selected={view === "all"} onClick={() => selectView("all")}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider ring-1 transition-colors ${view === "all" ? "bg-zinc-100 text-zinc-900 ring-zinc-100" : "bg-zinc-500/10 text-zinc-400 ring-zinc-500/25 hover:text-zinc-100"}`}>
+            <LayoutGrid className="h-3 w-3" aria-hidden="true" /> All Sectors
+          </button>
+          {stats.map((s) => (
+            <button key={s.key} type="button" role="tab" aria-selected={view === s.key} onClick={() => selectView(s.key)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-wider ring-1 transition-colors ${view === s.key ? "text-white" : "bg-zinc-500/10 text-zinc-400 ring-zinc-500/25 hover:text-zinc-100"}`}
+              style={view === s.key ? { backgroundColor: s.color, boxShadow: `0 0 14px ${s.color}66` } : undefined}>
+              <s.Icon className="h-3 w-3" aria-hidden="true" /> {s.label}
+            </button>
+          ))}
+          <span className="ml-auto hidden font-mono text-[10px] uppercase tracking-wider text-zinc-600 sm:inline">
+            {view === "all" ? "OI by sector" : "Top assets by OI"}
+          </span>
+        </div>
+        <div className="mt-3 flex min-w-0 flex-col gap-2">
+          {(view === "all"
+            ? stats.map((s) => ({ id: s.key, label: s.label, coin: null as string | null, oi: s.oiUsd, share: s.sharePct, color: s.color, Icon: s.Icon as typeof Bitcoin | null }))
+            : topAssets.map((r) => ({ id: r.coin, label: r.displayName, coin: r.coin as string | null, oi: r.oiUsd, share: totalOi > 0 ? (r.oiUsd / totalOi) * 100 : 0, color: stats.find((x) => x.key === view)!.color, Icon: null as typeof Bitcoin | null }))
+          ).map((bar, i, arr) => {
+            const max = Math.max(1, ...arr.map((b) => b.oi));
+            return (
+              <div key={bar.id} className="flex min-w-0 items-center gap-2">
+                <span className="flex w-24 shrink-0 items-center gap-1.5 truncate font-mono text-[11px] font-semibold text-zinc-300 sm:w-32">
+                  {bar.coin ? <CoinIcon coin={bar.coin} size={16} /> : bar.Icon ? <bar.Icon className="h-4 w-4 shrink-0" style={{ color: bar.color }} aria-hidden="true" /> : null}
+                  <span className="truncate">{bar.label}</span>
+                </span>
+                <div className="h-5 min-w-0 flex-1 overflow-hidden rounded bg-zinc-500/10">
+                  <motion.div initial={false} animate={{ width: `${Math.max(2, (bar.oi / max) * 100)}%` }}
+                    transition={{ type: "spring", stiffness: 150, damping: 24, delay: i * 0.04 }}
+                    className="h-full rounded" style={{ background: `linear-gradient(90deg, ${bar.color}99, ${bar.color})`, boxShadow: `0 0 12px ${bar.color}55` }} />
+                </div>
+                <span className="w-24 shrink-0 text-right font-mono text-[11px] font-bold tabular-nums text-zinc-100">
+                  {rows.length === 0 ? "—" : mode === "pct" ? `${bar.share.toFixed(1)}%` : fmtUsd(bar.oi)}
+                </span>
+              </div>
+            );
+          })}
+          {rows.length === 0 && <p className="font-mono text-[11px] text-zinc-600">Loading sector data…</p>}
+        </div>
       </div>
     </section>
   );

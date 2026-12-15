@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, Star } from "lucide-react";
+import { useWatchlist } from "@/hooks/useWatchlist";
 import CoinIcon, { HypeMark } from "@/components/CoinIcon";
 import { sectorOf, type SectorKey } from "@/components/SectorOpenInterestChart";
 import {
@@ -82,6 +83,7 @@ interface ScreenerTableProps {
   onSelect: (coin: string) => void;
   /** Sector locked from the OI allocation chart; null = all sectors. */
   sector?: SectorKey | null;
+  watchlistOnly?: boolean;
 }
 
 export default function ScreenerTable({
@@ -90,7 +92,9 @@ export default function ScreenerTable({
   selected,
   onSelect,
   sector = null,
+  watchlistOnly = false,
 }: ScreenerTableProps) {
+  const watchlist = useWatchlist();
   const [filter, setFilter] = useState<SignalFilter>("ALL");
   const [classFilter, setClassFilter] = useState<ClassFilter>("ALL");
   const [hideIlliquid, setHideIlliquid] = useState(true);
@@ -104,6 +108,7 @@ export default function ScreenerTable({
       if (filter !== "ALL" && r.signal !== filter) return false;
       if (classFilter !== "ALL" && r.assetClass !== classFilter) return false;
       if (sector !== null && sectorOf(r) !== sector) return false;
+      if (watchlistOnly && !watchlist.coins.includes(r.coin)) return false;
       if (q && !r.displayName.includes(q) && !r.coin.includes(q)) return false;
       return true;
     });
@@ -118,7 +123,7 @@ export default function ScreenerTable({
       return (an - bn) * sortDir;
     });
     return sorted;
-  }, [rows, query, filter, classFilter, sector, hideIlliquid, sortKey, sortDir]);
+  }, [rows, query, filter, classFilter, sector, hideIlliquid, sortKey, sortDir, watchlistOnly, watchlist.coins]);
 
   const toggleSort = (key: SortKey) => {
     if (key === sortKey) {
@@ -272,6 +277,15 @@ export default function ScreenerTable({
                 >
                   <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-2">
+                      <button
+                        type="button"
+                        aria-label={watchlist.has(r.coin) ? `Remove ${r.displayName} from watchlist` : `Add ${r.displayName} to watchlist`}
+                        aria-pressed={watchlist.has(r.coin)}
+                        onClick={(e) => { e.stopPropagation(); watchlist.toggle(r.coin); }}
+                        className="shrink-0 rounded p-0.5 text-zinc-600 transition-colors hover:text-amber-400"
+                      >
+                        <Star className={`h-4 w-4 ${watchlist.has(r.coin) ? "fill-amber-400 text-amber-400" : ""}`} aria-hidden="true" />
+                      </button>
                       <span className="relative shrink-0">
                         <CoinIcon coin={r.coin} size={22} />
                         <span className="absolute -bottom-1 -right-1">
@@ -347,7 +361,9 @@ export default function ScreenerTable({
             {visible.length === 0 && (
               <tr>
                 <td colSpan={10} className="px-3 py-14 text-center font-sans text-sm text-zinc-500">
-                  No assets match the current filters.
+                  {watchlistOnly
+                    ? "Watchlist is empty — tap the star on any asset to save it here (local to this browser)."
+                    : "No assets match the current filters."}
                 </td>
               </tr>
             )}
