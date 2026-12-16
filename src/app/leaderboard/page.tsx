@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, Copy, Search, Trophy } from "lucide-react";
+import { ArrowLeft, Check, Copy, Crown, Medal, Search, Trophy } from "lucide-react";
 import { fmtUsd } from "@/lib/hyperliquid";
 import ThemeToggle from "@/components/ThemeToggle";
 
@@ -185,11 +185,21 @@ export default function LeaderboardPage() {
                 <tr
                   key={r.address}
                   onClick={() => router.push(`/wallet/${r.address}`)}
-                  className="cursor-pointer border-b border-[var(--of-border)]/60 transition-colors last:border-0 hover:bg-emerald-400/5"
+                  className={`cursor-pointer border-b border-[var(--of-border)]/60 transition-colors last:border-0 hover:bg-emerald-400/5 ${
+                    r.rank === 1 ? "bg-amber-400/10 shadow-[inset_3px_0_0_#F59E0B]"
+                    : r.rank === 2 ? "bg-zinc-300/10 shadow-[inset_3px_0_0_#D4D4D8]"
+                    : r.rank === 3 ? "bg-orange-500/10 shadow-[inset_3px_0_0_#CD7F32]"
+                    : r.rank <= 10 ? "bg-emerald-400/[0.04] shadow-[inset_3px_0_0_rgba(16,185,129,0.5)]" : ""
+                  }`}
                   title={`Track ${r.address}`}
                 >
                   <td className="px-2 py-2 font-mono text-[12px] font-bold tabular-nums text-zinc-400">
-                    {r.rank}
+                    <span className="flex items-center gap-1">
+                      {r.rank === 1 ? <Crown className="h-4 w-4 shrink-0 text-amber-400 drop-shadow-[0_0_6px_rgba(245,158,11,0.8)]" aria-label="Rank 1" />
+                      : r.rank === 2 ? <Trophy className="h-4 w-4 shrink-0 text-zinc-300 drop-shadow-[0_0_6px_rgba(212,212,216,0.7)]" aria-label="Rank 2" />
+                      : r.rank === 3 ? <Medal className="h-4 w-4 shrink-0 text-orange-400 drop-shadow-[0_0_6px_rgba(205,127,50,0.8)]" aria-label="Rank 3" /> : null}
+                      <span className={r.rank <= 3 ? "text-zinc-50" : r.rank <= 10 ? "text-emerald-300" : ""}>{r.rank}</span>
+                    </span>
                   </td>
                   <td className="min-w-0 px-2 py-2">
                     <span className="flex min-w-0 items-center gap-1.5">

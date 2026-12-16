@@ -16,7 +16,6 @@ import {
   X,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
-import { SCANNER_QUICK_PICKS } from "@/lib/scanner-wallets";
 
 /**
  * /profile-search — paste any Hyperliquid 0x wallet and jump straight to
@@ -190,30 +189,6 @@ function ProfileSearchInner() {
             <Gauge className="h-3.5 w-3.5 text-amber-400" strokeWidth={1.75} aria-hidden="true" /> Danger Score
           </span>
         </div>
-
-        <p className="mt-8 text-center font-mono text-[10px] font-bold uppercase tracking-wider text-zinc-600">
-          Or try a sample trader
-        </p>
-        <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-3">
-          {SCANNER_QUICK_PICKS.map((pick) => (
-            <button
-              key={pick.label}
-              type="button"
-              onClick={() => open(pick.address)}
-              className="group min-w-0 rounded-2xl border border-[var(--of-border)] bg-[var(--of-surface)] p-3 text-left transition-colors hover:border-emerald-400/50"
-            >
-              <span className="flex items-center justify-between gap-2">
-                <span className="truncate text-[13px] font-bold text-zinc-100">{pick.label}</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-zinc-600 transition-colors group-hover:text-emerald-400" aria-hidden="true" />
-              </span>
-              <span className="mt-1 block text-[11px] leading-snug text-zinc-500">{pick.blurb}</span>
-              <span className="mt-2 block font-mono text-[11px] tabular-nums text-zinc-400">{short(pick.address)}</span>
-            </button>
-          ))}
-        </div>
-        <p className="mt-2 text-center font-mono text-[10px] text-zinc-600">
-          Sample traders · positions read live, may have changed since listing
-        </p>
 
         {recent.length > 0 && (
           <>

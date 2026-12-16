@@ -15,7 +15,7 @@ import { scoreWallet, type PerpPosition } from "@/lib/perp-scanner";
  * its balance — never an error. No keys; public read-only data.
  */
 
-const INFO_URL = "https://api.hyperliquid.xyz/info";
+const INFO_URL = process.env.HYPERLIQUID_API_URL ?? "https://api.hyperliquid.xyz/info";
 const DEXES = ["", "xyz", "io"] as const;
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
 const TIMEOUT_MS = 8_000;

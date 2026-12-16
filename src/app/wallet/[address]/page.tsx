@@ -2,11 +2,11 @@
 
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Copy, Check, ExternalLink, Maximize2, Wallet } from "lucide-react";
+import { ArrowLeft, Copy, Check, ExternalLink, Maximize2, Wallet, X } from "lucide-react";
 import CoinIcon from "@/components/CoinIcon";
 import ThemeToggle from "@/components/ThemeToggle";
 import { fetchCandles, fmtPct, fmtPrice, fmtUsd, fmtUsdFull } from "@/lib/hyperliquid";
-import { scoreWallet, type PerpPosition } from "@/lib/perp-scanner";
+import { scorePosition, scoreWallet, type PerpPosition } from "@/lib/perp-scanner";
 
 /**
  * /wallet/<address> — live tracking page for one Hyperliquid wallet:
@@ -199,7 +199,7 @@ function LineChart({
   );
 }
 
-function PositionChart({ pos }: { pos: PerpPosition }) {
+function PositionChart({ pos, height = 84, onOpen }: { pos: PerpPosition; height?: number; onOpen?: () => void }) {
   const [points, setPoints] = useState<ChartPoint[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -224,13 +224,11 @@ function PositionChart({ pos }: { pos: PerpPosition }) {
       <LineChart
         points={points}
         color={up ? "#10B981" : "#EF4444"}
-        height={84}
+        height={height}
         formatValue={(v) => fmtPrice(v)}
         vsEntryPx={pos.entryPx}
-        onTap={() => {
-          window.location.href = `/asset/${encodeURIComponent(pos.coin)}`;
-        }}
-        tapLabel={`${bare} price chart — scrub to inspect, tap to open asset page`}
+        onTap={onOpen}
+        tapLabel={`${bare} price chart — scrub to inspect, tap for position detail`}
         lines={[
           { value: pos.entryPx, color: "#38bdf8", label: "Entry" },
           ...(pos.liquidationPx
@@ -258,6 +256,7 @@ export default function WalletPage({ params }: { params: Promise<{ address: stri
   const [copied, setCopied] = useState(false);
   const [period, setPeriod] = useState("week");
   const [enriched, setEnriched] = useState<PerpPosition[] | null>(null);
+  const [selectedCoin, setSelectedCoin] = useState<string | null>(null);
 
   useEffect(() => {
     if (!valid) return;
@@ -494,12 +493,10 @@ export default function WalletPage({ params }: { params: Promise<{ address: stri
                           ? (Math.abs(pos.markPx - pos.liquidationPx) / pos.markPx) * 100
                           : null;
                       return (
-                        <article key={`${pos.dex}-${pos.coin}`} className="min-w-0 rounded-xl border border-[var(--of-border)] bg-[var(--of-surface-2)] p-3">
+                        <article key={`${pos.dex}-${pos.coin}`} className="min-w-0 cursor-pointer rounded-xl border border-[var(--of-border)] bg-[var(--of-surface-2)] p-3 transition-colors hover:border-emerald-400/40" onClick={() => setSelectedCoin(`${pos.dex}-${pos.coin}`)} role="button" tabIndex={0} aria-label={`Open ${bare} position detail`} onKeyDown={(e) => { if (e.key === "Enter") setSelectedCoin(`${pos.dex}-${pos.coin}`); }}>
                           <div className="flex min-w-0 items-center gap-2">
                             <CoinIcon coin={pos.coin} size={22} />
-                            <Link href={`/asset/${encodeURIComponent(pos.coin)}`} className="truncate font-display text-[15px] font-bold text-zinc-50 hover:underline">
-                              {bare}
-                            </Link>
+                            <span className="truncate font-display text-[15px] font-bold text-zinc-50">{bare}</span>
                             <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${pos.side === "LONG" ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300"}`}>
                               {pos.side} {pos.leverage}x
                             </span>
@@ -509,7 +506,7 @@ export default function WalletPage({ params }: { params: Promise<{ address: stri
                             </span>
                           </div>
                           <div className="mt-2">
-                            <PositionChart pos={pos} />
+                            <PositionChart pos={pos} onOpen={() => setSelectedCoin(`${pos.dex}-${pos.coin}`)} />
                           </div>
                           <dl className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
                             {[
@@ -533,6 +530,61 @@ export default function WalletPage({ params }: { params: Promise<{ address: stri
                 )}
               </>
             )}
+
+                {selectedCoin && data && (() => {
+                  const pos = (enriched ?? data.positions).find((x) => `${x.dex}-${x.coin}` === selectedCoin) ?? data.positions.find((x) => `${x.dex}-${x.coin}` === selectedCoin);
+                  if (!pos) return null;
+                  const bare = pos.coin.includes(":") ? pos.coin.split(":").slice(1).join(":") : pos.coin;
+                  const ps = scorePosition(pos, { accountValue: data.accountValue, totalNotionalUsd: data.positions.reduce((a, x) => a + x.sizeUsd, 0) });
+                  const roe = pos.marginUsed > 0 ? (pos.unrealizedPnl / pos.marginUsed) * 100 : null;
+                  const liqDist = pos.liquidationPx && pos.markPx > 0 ? (Math.abs(pos.markPx - pos.liquidationPx) / pos.markPx) * 100 : null;
+                  const stats: [string, string][] = [
+                    ["Size", fmtUsd(pos.sizeUsd)], ["Leverage", `${pos.leverage}x`], ["Margin", fmtUsd(pos.marginUsed)],
+                    ["Entry", fmtPrice(pos.entryPx)], ["Mark", fmtPrice(pos.markPx)], ["Liquidation", pos.liquidationPx ? fmtPrice(pos.liquidationPx) : "—"],
+                    ["uPnL", `${pos.unrealizedPnl >= 0 ? "+" : "−"}${fmtUsd(Math.abs(pos.unrealizedPnl))}`],
+                    ["ROE", roe !== null ? fmtPct(roe) : "—"],
+                    ["Funding", pos.fundingPct !== null ? fmtPct(pos.fundingPct, 4) : "—"],
+                    ["Liq Distance", liqDist !== null ? `${liqDist.toFixed(2)}%` : "—"],
+                    ["Danger (this position)", `${ps.score}/100`],
+                    ["Side", pos.side],
+                  ];
+                  return (
+                    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`${bare} position detail`} onClick={() => setSelectedCoin(null)}>
+                      <div className="max-h-[92vh] w-full max-w-2xl min-w-0 overflow-y-auto rounded-t-2xl border border-[var(--of-border)] bg-[var(--of-surface-2)] p-4 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <CoinIcon coin={pos.coin} size={26} />
+                          <h3 className="truncate font-display text-lg font-bold text-zinc-50">{bare} position</h3>
+                          <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${pos.side === "LONG" ? "bg-emerald-400/10 text-emerald-300" : "bg-red-400/10 text-red-300"}`}>{pos.side} {pos.leverage}x</span>
+                          <span className="hidden truncate font-mono text-[10px] text-zinc-600 sm:inline">{address.slice(0, 6)}…{address.slice(-4)}</span>
+                          <button type="button" aria-label="Close position detail" onClick={() => setSelectedCoin(null)} className="ml-auto shrink-0 rounded-lg border border-[var(--of-border)] p-1.5 text-zinc-400 hover:text-zinc-100"><X className="h-4 w-4" aria-hidden="true" /></button>
+                        </div>
+                        <div className="mt-3"><PositionChart pos={pos} height={180} /></div>
+                        <dl className="mt-3 grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums sm:grid-cols-4">
+                          {stats.map(([k, v]) => (
+                            <div key={k} className="min-w-0 rounded-lg border border-[var(--of-border)] bg-[var(--of-surface)] p-2">
+                              <dt className="text-[9px] font-bold uppercase tracking-wider text-zinc-600">{k}</dt>
+                              <dd className={`truncate font-bold ${k === "Liq Distance" && liqDist !== null && liqDist < 5 ? "text-red-400" : "text-zinc-100"}`}>{v}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <div className="mt-3 space-y-1">
+                          {ps.factors.map((f) => (
+                            <p key={f.label} className="flex justify-between gap-2 font-mono text-[11px] tabular-nums text-zinc-400">
+                              <span className="min-w-0 truncate">{f.label} · {f.detail}</span>
+                              <span className="shrink-0 font-bold text-zinc-200">{Math.round((f.points * f.weight) / 100)} pts</span>
+                            </p>
+                          ))}
+                          {ps.warnings.map((w) => <p key={w} className="font-mono text-[11px] font-bold text-red-400">{w}</p>)}
+                        </div>
+                        <div className="mt-4 flex gap-2">
+                          <Link href={`/asset/${encodeURIComponent(pos.coin)}`} className="flex-1 rounded-xl bg-emerald-500 px-3 py-2.5 text-center text-[13px] font-bold text-white hover:bg-emerald-400">Open {bare} asset page</Link>
+                          <button type="button" onClick={() => setSelectedCoin(null)} className="rounded-xl border border-[var(--of-border)] px-4 py-2.5 text-[13px] font-bold text-zinc-200">Close</button>
+                        </div>
+                        <p className="mt-2 text-center font-mono text-[10px] text-zinc-600">Watching this wallet · live refresh 15s · read-only</p>
+                      </div>
+                    </div>
+                  );
+                })()}
           </>
         )}
       </main>

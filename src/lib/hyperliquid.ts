@@ -4,7 +4,7 @@
  * derived momentum metrics, and the signal classification engine.
  */
 
-const INFO_URL = "https://api.hyperliquid.xyz/info";
+const INFO_URL = process.env.NEXT_PUBLIC_HYPERLIQUID_API_URL ?? "https://api.hyperliquid.xyz/info";
 
 /* ------------------------------------------------------------------ */
 /* Raw API shapes                                                      */

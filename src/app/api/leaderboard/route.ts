@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
  * four published windows (they overlap; labelled as such in the UI).
  */
 
-const SOURCE_URL = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard";
+const SOURCE_URL = process.env.HYPERLIQUID_LEADERBOARD_URL ?? "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard";
 const CACHE_MS = 10 * 60 * 1000;
 const WINDOWS = ["day", "week", "month", "allTime"] as const;
 type WindowKey = (typeof WINDOWS)[number];
