@@ -239,6 +239,13 @@ function MinionKnight({
       aria-hidden="true"
     >
       <g transform={flip ? "scale(-1 1)" : undefined}>
+        {/* pixel slash arc sweeping in front of the sword arm */}
+        <g className="war-slash-arc" style={{ animationDelay: `${delay}s` }} shapeRendering="crispEdges" aria-hidden="true">
+          <rect x="14" y="-34" width="5" height="5" fill="#ffffff" />
+          <rect x="19" y="-28" width="5" height="5" fill={color} opacity="0.85" />
+          <rect x="21" y="-21" width="5" height="5" fill={color} opacity="0.6" />
+          <rect x="20" y="-14" width="4" height="4" fill="#fde68a" opacity="0.8" />
+        </g>
         <g className="war-frame-a" style={{ animationDelay: `${delay}s` }}>
           <g transform="translate(-17.5 -35)">
             <PixelSprite rows={MINION_A} primary={color} px={2.5} />
@@ -257,15 +264,26 @@ function MinionKnight({
 function WitchUnit({
   color,
   flip,
+  delay = 0,
 }: {
   color: string;
   flip?: boolean;
+  delay?: number;
 }) {
   return (
-    <g aria-hidden="true">
+    <g
+      className={flip ? "war-witch-cast-r" : "war-witch-cast-l"}
+      style={{ animationDelay: `${delay}s` }}
+      aria-hidden="true"
+    >
       <g transform={flip ? "scale(-1 1)" : undefined}>
         <g transform="translate(-20 -45)">
           <PixelSprite rows={WITCH} primary={color} px={2.5} />
+        </g>
+        {/* charge glow swelling at the staff tip during windup */}
+        <g className="war-cast-glow" style={{ animationDelay: `${delay}s` }} shapeRendering="crispEdges">
+          <rect x="14" y="-31" width="7" height="7" fill={color} />
+          <rect x="15.5" y="-29.5" width="4" height="4" fill="#ffffff" />
         </g>
       </g>
     </g>
@@ -277,18 +295,32 @@ function WhaleGolem({
   flip,
   wallUsd,
   hpPct,
+  delay = 0,
 }: {
   color: string;
   flip?: boolean;
   wallUsd: number;
   hpPct: number;
+  delay?: number;
 }) {
   return (
     <g aria-hidden="true">
+      {/* ground shockwave pixels bursting out on each slam */}
+      <g className="war-shockwave" style={{ animationDelay: `${delay}s` }} shapeRendering="crispEdges">
+        <rect x="-44" y="-4" width="16" height="4" fill={color} />
+        <rect x="28" y="-4" width="16" height="4" fill={color} />
+        <rect x="-34" y="-9" width="9" height="4" fill="#fde68a" />
+        <rect x="25" y="-9" width="9" height="4" fill="#fde68a" />
+      </g>
+      <g
+        className={flip ? "war-golem-slam-r" : "war-golem-slam-l"}
+        style={{ animationDelay: `${delay}s` }}
+      >
       <g transform={flip ? "scale(-1 1)" : undefined}>
         <g transform="translate(-36 -72)">
           <PixelSprite rows={GOLEM} primary={color} px={3} />
         </g>
+      </g>
       </g>
       {/* retro pixel liquidity bar */}
       <g shapeRendering="crispEdges">
@@ -492,13 +524,6 @@ export default function OrderbookWarArena({
             {askShare.toFixed(0)}% · {fmtUsd(asks.usd)} ASKS
           </span>
         </div>
-        {/* Live price, centre bottom of the arena */}
-        <div className="absolute inset-x-0 bottom-2.5 z-10 flex justify-center">
-          <span className="rounded-full border border-[#1E293B] bg-[#07090C]/85 px-3 py-1">
-            <PriceCounter symbol={symbol} price={markPx} />
-          </span>
-        </div>
-
         <svg viewBox="0 0 640 210" className="h-full w-full" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
           <defs>
             <radialGradient id="war-glow-bid" cx="0.12" cy="0.75" r="0.55">
@@ -578,6 +603,7 @@ export default function OrderbookWarArena({
               <motion.g animate={idleFloat} transition={idleTransition(0)}>
                 <WhaleGolem
                   color={BID}
+                  delay={0}
                   wallUsd={bids.maxLevelUsd}
                   hpPct={wallTotal > 0 ? bids.maxLevelUsd / wallTotal : 0.5}
                 />
@@ -590,6 +616,7 @@ export default function OrderbookWarArena({
                 <WhaleGolem
                   color={ASK}
                   flip
+                  delay={1.15}
                   wallUsd={asks.maxLevelUsd}
                   hpPct={wallTotal > 0 ? asks.maxLevelUsd / wallTotal : 0.5}
                 />
@@ -600,12 +627,12 @@ export default function OrderbookWarArena({
           {/* witches floating in the middle row behind the frontline */}
           <g transform="translate(198 104)">
             <motion.g animate={idleFloat} transition={idleTransition(0.3)}>
-              <WitchUnit color={BID} />
+              <WitchUnit color={BID} delay={0} />
             </motion.g>
           </g>
           <g transform="translate(442 104)">
             <motion.g animate={idleFloat} transition={idleTransition(0.85)}>
-              <WitchUnit color={ASK} flip />
+              <WitchUnit color={ASK} flip delay={1.3} />
             </motion.g>
           </g>
 
@@ -613,18 +640,52 @@ export default function OrderbookWarArena({
           {bidOrbs > 0 && (
             <g className="war-orb-r" aria-hidden="true">
               <g transform="translate(216 70)" shapeRendering="crispEdges">
-                <rect x="-26" y="4" width="20" height="3" fill={BID} opacity="0.25" />
-                <rect x="-16" y="4" width="12" height="3" fill={BID} opacity="0.5" />
+                <rect x="-34" y="5" width="14" height="2.5" fill={BID} opacity="0.18" />
+                <rect x="-24" y="4.5" width="16" height="3" fill={BID} opacity="0.35" />
+                <rect x="-14" y="4" width="12" height="3.5" fill={BID} opacity="0.55" />
                 <PixelSprite rows={ORB} primary={BID} px={2.6} />
               </g>
             </g>
           )}
           {askOrbs > 0 && (
-            <g className="war-orb-l" style={{ animationDelay: "0.55s" }} aria-hidden="true">
+            <g className="war-orb-l" style={{ animationDelay: "1.3s" }} aria-hidden="true">
               <g transform="translate(424 70)" shapeRendering="crispEdges">
-                <rect x="19" y="4" width="20" height="3" fill={ASK} opacity="0.25" />
-                <rect x="17" y="4" width="12" height="3" fill={ASK} opacity="0.5" />
+                <rect x="33" y="5" width="14" height="2.5" fill={ASK} opacity="0.18" />
+                <rect x="21" y="4.5" width="16" height="3" fill={ASK} opacity="0.35" />
+                <rect x="15" y="4" width="12" height="3.5" fill={ASK} opacity="0.55" />
                 <PixelSprite rows={ORB} primary={ASK} px={2.6} />
+              </g>
+            </g>
+          )}
+
+          {/* orb impact bursts where the projectiles land */}
+          {bidOrbs > 0 && (
+            <g transform="translate(462 96)" aria-hidden="true">
+              <g className="war-impact" shapeRendering="crispEdges">
+                <rect x="-4" y="-4" width="8" height="8" fill="#ffffff" />
+                <rect x="-16" y="-2" width="7" height="4" fill={BID} />
+                <rect x="9" y="-2" width="7" height="4" fill={BID} />
+                <rect x="-2" y="-16" width="4" height="7" fill="#fde68a" />
+                <rect x="-2" y="9" width="4" height="7" fill="#fde68a" />
+                <rect x="-13" y="-13" width="5" height="5" fill={BID} opacity="0.8" />
+                <rect x="8" y="-13" width="5" height="5" fill={BID} opacity="0.8" />
+                <rect x="-13" y="8" width="5" height="5" fill="#f59e0b" opacity="0.8" />
+                <rect x="8" y="8" width="5" height="5" fill="#f59e0b" opacity="0.8" />
+              </g>
+            </g>
+          )}
+          {askOrbs > 0 && (
+            <g transform="translate(178 96)" aria-hidden="true">
+              <g className="war-impact" style={{ animationDelay: "1.3s" }} shapeRendering="crispEdges">
+                <rect x="-4" y="-4" width="8" height="8" fill="#ffffff" />
+                <rect x="-16" y="-2" width="7" height="4" fill={ASK} />
+                <rect x="9" y="-2" width="7" height="4" fill={ASK} />
+                <rect x="-2" y="-16" width="4" height="7" fill="#fde68a" />
+                <rect x="-2" y="9" width="4" height="7" fill="#fde68a" />
+                <rect x="-13" y="-13" width="5" height="5" fill={ASK} opacity="0.8" />
+                <rect x="8" y="-13" width="5" height="5" fill={ASK} opacity="0.8" />
+                <rect x="-13" y="8" width="5" height="5" fill="#f59e0b" opacity="0.8" />
+                <rect x="8" y="8" width="5" height="5" fill="#f59e0b" opacity="0.8" />
               </g>
             </g>
           )}
@@ -667,6 +728,13 @@ export default function OrderbookWarArena({
             )}
           </motion.g>
         </svg>
+      </div>
+      {/* Live price capsule sits just below the arena floor so the
+          combat zone stays fully visible and uncluttered */}
+      <div className="pointer-events-none relative z-10 -mt-3 flex justify-center">
+        <span className="rounded-full border border-[#1E293B] bg-[#07090C] px-3.5 py-1 shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+          <PriceCounter symbol={symbol} price={markPx} />
+        </span>
       </div>
     </div>
   );

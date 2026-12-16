@@ -78,8 +78,12 @@ export default function SectorOpenInterestChart({
   const [mode, setMode] = useState<"pct" | "usd">("pct");
   const [hovered, setHovered] = useState<SectorKey | null>(null);
   const [view, setView] = useState<"all" | SectorKey>("all");
+  /* Column tapped once = highlighted + detail popover; tapped again = act
+     (filter sector / open asset). Cards and tabs stay one-click. */
+  const [selectedBar, setSelectedBar] = useState<string | null>(null);
   const selectView = (v: "all" | SectorKey) => {
     setView(v);
+    setSelectedBar(null);
     onSelectSector(v === "all" ? null : v);
   };
 
@@ -116,7 +120,7 @@ export default function SectorOpenInterestChart({
     return rows
       .filter((r) => sectorOf(r) === view)
       .sort((a, b) => b.oiUsd - a.oiUsd)
-      .slice(0, 6);
+      .slice(0, 12);
   }, [rows, view]);
 
   return (
@@ -247,36 +251,62 @@ export default function SectorOpenInterestChart({
           </span>
         </div>
         {/* Vertical column chart — tall columns on a baseline, click to filter/open */}
-        <div className="relative mt-4 min-w-0">
+        <div className={`relative min-w-0 ${view !== "all" && topAssets.length > 6 ? "mt-6" : "mt-4"}`}>
+          {view !== "all" && topAssets.length > 6 && (
+            <span className="pointer-events-none absolute -top-4 right-0 z-10 font-mono text-[9px] font-bold uppercase tracking-wider text-zinc-500">
+              Top {topAssets.length} · swipe →
+            </span>
+          )}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-8 bottom-14"
             style={{ backgroundImage: "repeating-linear-gradient(to top, rgba(113,113,122,0.14) 0, rgba(113,113,122,0.14) 1px, transparent 1px, transparent 25%)" }}
           />
-          <div className="relative grid min-w-0 items-stretch gap-2 sm:gap-4" style={{ gridTemplateColumns: `repeat(${view === "all" ? 3 : Math.max(topAssets.length, 1)}, minmax(0, 1fr))` }}>
+          <div
+            className={`relative grid min-w-0 items-stretch gap-2 sm:gap-4 ${view !== "all" && topAssets.length > 6 ? "snap-x snap-mandatory overflow-x-auto pb-1 [scrollbar-width:thin]" : ""}`}
+            style={{
+              gridTemplateColumns:
+                view === "all"
+                  ? "repeat(3, minmax(0, 1fr))"
+                  : `repeat(${Math.max(topAssets.length, 1)}, minmax(${topAssets.length > 6 ? "76px" : "0"}, 1fr))`,
+              ...(view !== "all" && topAssets.length > 6
+                ? {
+                    maskImage:
+                      "linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%)",
+                    WebkitMaskImage:
+                      "linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%)",
+                  }
+                : {}),
+            }}
+          >
             {(view === "all"
-              ? stats.map((s) => ({ id: s.key as string, label: s.label, coin: null as string | null, oi: s.oiUsd, share: s.sharePct, color: s.color, Icon: s.Icon as typeof Bitcoin | null, sector: s.key as SectorKey | null }))
-              : topAssets.map((r) => ({ id: r.coin, label: r.displayName, coin: r.coin as string | null, oi: r.oiUsd, share: totalOi > 0 ? (r.oiUsd / totalOi) * 100 : 0, color: stats.find((x) => x.key === view)!.color, Icon: null as typeof Bitcoin | null, sector: null as SectorKey | null }))
+              ? stats.map((s) => ({ id: s.key as string, label: s.label, coin: null as string | null, oi: s.oiUsd, share: s.sharePct, volume: s.volumeUsd, markets: s.markets as number | null, topLabel: s.top ? `${s.top.displayName} · ${fmtUsd(s.top.oiUsd)}` : null, price: null as number | null, change24h: null as number | null, color: s.color, Icon: s.Icon as typeof Bitcoin | null, sector: s.key as SectorKey | null }))
+              : topAssets.map((r) => ({ id: r.coin, label: r.displayName, coin: r.coin as string | null, oi: r.oiUsd, share: totalOi > 0 ? (r.oiUsd / totalOi) * 100 : 0, volume: r.dayVolumeUsd, markets: null as number | null, topLabel: null as string | null, price: r.markPx as number | null, change24h: r.priceChange24h as number | null, color: stats.find((x) => x.key === view)!.color, Icon: null as typeof Bitcoin | null, sector: null as SectorKey | null }))
             ).map((bar, i, arr) => {
               const max = Math.max(1, ...arr.map((b) => b.oi));
               const heightPct = rows.length === 0 ? 4 : Math.max(4, (bar.oi / max) * 100);
               const active = bar.sector !== null && activeSector === bar.sector;
+              const selected = selectedBar === bar.id;
+              const act = () =>
+                bar.sector ? toggle(bar.sector) : bar.coin && onSelectCoin?.(bar.coin);
               return (
                 <button
                   key={bar.id}
                   type="button"
-                  aria-pressed={bar.sector ? active : undefined}
-                  aria-label={bar.sector ? `${bar.label}: ${fmtUsd(bar.oi)}, ${bar.share.toFixed(1)}% — filter screener` : `${bar.label}: ${fmtUsd(bar.oi)}, ${bar.share.toFixed(1)}% — open asset`}
-                  onClick={() => (bar.sector ? toggle(bar.sector) : bar.coin && onSelectCoin?.(bar.coin))}
-                  onMouseEnter={() => bar.sector && setHovered(bar.sector)}
+                  aria-pressed={selected}
+                  aria-label={`${bar.label}: ${fmtUsd(bar.oi)}, ${bar.share.toFixed(1)}% of total OI. ${selected ? (bar.sector ? "Tap again to filter screener" : "Tap again to open asset") : "Tap for details"}`}
+                  onClick={() => (selected ? act() : setSelectedBar(bar.id))}
+                  onMouseEnter={() => { if (bar.sector) setHovered(bar.sector); }}
                   onMouseLeave={() => setHovered(null)}
-                  className="group flex min-w-0 flex-col items-center rounded-lg px-0.5 pt-1 outline-none transition-colors hover:bg-zinc-500/5 focus-visible:ring-1 focus-visible:ring-emerald-400/50"
+                  onKeyDown={(e) => { if (e.key === "Escape") setSelectedBar(null); }}
+                  className={`group relative flex min-w-0 snap-center flex-col items-center rounded-lg px-0.5 pt-1 outline-none transition-colors hover:bg-zinc-500/5 focus-visible:ring-1 focus-visible:ring-emerald-400/50 ${selected ? "bg-zinc-500/10 ring-1" : ""}`}
+                  style={selected ? ({ "--tw-ring-color": `${bar.color}99` } as React.CSSProperties) : undefined}
                 >
-                  <span className="flex h-8 min-w-0 flex-col items-center justify-end font-mono tabular-nums leading-tight">
-                    <span className="max-w-full truncate text-[10px] font-bold text-zinc-100 sm:text-[11px]">
+                  <span className="flex h-9 min-w-0 -translate-y-1 flex-col items-center justify-end pb-1 font-mono tabular-nums leading-tight">
+                    <span className="max-w-full truncate text-[11px] font-extrabold tracking-tight text-zinc-50 sm:text-xs">
                       {rows.length === 0 ? "—" : mode === "usd" ? fmtUsd(bar.oi) : `${bar.share.toFixed(1)}%`}
                     </span>
-                    <span className="max-w-full truncate text-[9px] text-zinc-500">
+                    <span className="max-w-full truncate text-[9px] font-bold text-zinc-400 sm:text-[10px]">
                       {rows.length === 0 ? "" : mode === "usd" ? `${bar.share.toFixed(1)}%` : fmtUsd(bar.oi)}
                     </span>
                   </span>
@@ -285,23 +315,85 @@ export default function SectorOpenInterestChart({
                       initial={false}
                       animate={{ height: `${heightPct}%` }}
                       transition={{ type: "spring", stiffness: 120, damping: 22, delay: i * 0.06 }}
-                      className="block w-full max-w-16 rounded-t-md transition-[filter] group-hover:brightness-125"
+                      className={`block w-full max-w-16 rounded-t-md transition-[filter,opacity] group-hover:brightness-125 ${selected ? "brightness-125" : selectedBar ? "opacity-45" : ""}`}
                       style={{
                         background: `linear-gradient(to top, ${bar.color}55, ${bar.color})`,
-                        boxShadow: `0 0 18px ${bar.color}44, inset 0 1px 0 rgba(255,255,255,0.35)`,
-                        outline: active ? `1px solid ${bar.color}` : undefined,
+                        boxShadow: selected
+                          ? `0 0 26px ${bar.color}88, inset 0 1px 0 rgba(255,255,255,0.5)`
+                          : `0 0 18px ${bar.color}44, inset 0 1px 0 rgba(255,255,255,0.35)`,
+                        outline: selected || active ? `2px solid ${bar.color}` : undefined,
+                        outlineOffset: selected ? "2px" : undefined,
                       }}
                     />
                   </span>
                   <span className="flex h-14 min-w-0 flex-col items-center gap-1 pt-2">
                     {bar.coin ? <CoinIcon coin={bar.coin} size={18} /> : bar.Icon ? <bar.Icon className="h-[18px] w-[18px] shrink-0" style={{ color: bar.color }} aria-hidden="true" /> : null}
-                    <span className="max-w-full truncate font-mono text-[10px] font-semibold text-zinc-300 sm:text-[11px]">{bar.label}</span>
+                    <span className={`max-w-full truncate font-mono text-[10px] font-extrabold sm:text-[11px] ${selected ? "text-zinc-50" : "text-zinc-200"}`}>{bar.label}</span>
                   </span>
                 </button>
               );
             })}
           </div>
           {rows.length === 0 && <p className="mt-2 text-center font-mono text-[11px] text-zinc-600">Loading sector data…</p>}
+          {(() => {
+            const bars = view === "all"
+              ? stats.map((x) => ({ id: x.key as string, label: x.label, coin: null as string | null, oi: x.oiUsd, share: x.sharePct, volume: x.volumeUsd, markets: x.markets as number | null, topLabel: x.top ? `${x.top.displayName} · ${fmtUsd(x.top.oiUsd)}` : null, price: null as number | null, change24h: null as number | null, color: x.color, sector: x.key as SectorKey | null }))
+              : topAssets.map((r) => ({ id: r.coin, label: r.displayName, coin: r.coin as string | null, oi: r.oiUsd, share: totalOi > 0 ? (r.oiUsd / totalOi) * 100 : 0, volume: r.dayVolumeUsd, markets: null as number | null, topLabel: null as string | null, price: r.markPx as number | null, change24h: r.priceChange24h as number | null, color: stats.find((x) => x.key === view)!.color, sector: null as SectorKey | null }));
+            const sel = bars.find((x) => x.id === selectedBar);
+            if (!sel) return null;
+            return (
+              <motion.div
+                key={sel.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ type: "spring", stiffness: 320, damping: 28 }}
+                role="status"
+                className="mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 rounded-lg border bg-[var(--of-inset)] px-3 py-2"
+                style={{ borderColor: `${sel.color}66` }}
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5 font-display text-[13px] font-extrabold text-zinc-50">
+                  {sel.coin && <CoinIcon coin={sel.coin} size={16} />}
+                  <span className="truncate">{sel.label}</span>
+                </span>
+                <span className="font-mono text-[11px] font-bold tabular-nums text-zinc-200">
+                  OI {fmtUsd(sel.oi)} <span className="text-zinc-500">│</span> {sel.share.toFixed(1)}%
+                </span>
+                <span className="font-mono text-[11px] font-bold tabular-nums text-zinc-400">Vol {fmtUsd(sel.volume)}</span>
+                {sel.markets !== null && (
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-zinc-400">{sel.markets} markets</span>
+                )}
+                {sel.topLabel && (
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-zinc-400">Top {sel.topLabel}</span>
+                )}
+                {sel.price !== null && (
+                  <span className="font-mono text-[11px] font-bold tabular-nums text-zinc-400">
+                    ${sel.price.toLocaleString("en-US", { maximumFractionDigits: sel.price >= 100 ? 2 : 4 })}
+                    {sel.change24h !== null && (
+                      <span className={sel.change24h >= 0 ? "text-emerald-400" : "text-red-400"}>
+                        {" "}{sel.change24h >= 0 ? "+" : ""}{sel.change24h.toFixed(2)}%
+                      </span>
+                    )}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => (sel.sector ? toggle(sel.sector) : sel.coin && onSelectCoin?.(sel.coin))}
+                  className="ml-auto shrink-0 rounded-full px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-white transition-[filter] hover:brightness-110"
+                  style={{ backgroundColor: sel.color }}
+                >
+                  {sel.sector ? (activeSector === sel.sector ? "Show all" : "Filter") : "Open asset"}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close details"
+                  onClick={() => setSelectedBar(null)}
+                  className="shrink-0 rounded-full px-1.5 py-1 font-mono text-[11px] font-bold text-zinc-500 hover:text-zinc-100"
+                >
+                  ✕
+                </button>
+              </motion.div>
+            );
+          })()}
         </div>
       </div>
     </section>
