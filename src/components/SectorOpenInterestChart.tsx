@@ -1,8 +1,8 @@
 "use client";
-import BrandLoader, { SyncIndicator } from "./BrandLoader";
+import BrandLoader, { MatrixLoader, SyncIndicator } from "./BrandLoader";
 
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Bitcoin, Gem, LayoutGrid, TrendingUp } from "lucide-react";
 import CoinIcon from "@/components/CoinIcon";
 import { fmtUsd, type AssetRow } from "@/lib/hyperliquid";
@@ -67,11 +67,13 @@ interface SectorStat {
 
 export default function SectorOpenInterestChart({
   rows,
+  isLoading = false,
   activeSector,
   onSelectSector,
   onSelectCoin,
 }: {
   rows: AssetRow[];
+  isLoading?: boolean;
   activeSector: SectorKey | null;
   onSelectSector: (sector: SectorKey | null) => void;
   onSelectCoin?: (coin: string) => void;
@@ -137,7 +139,7 @@ export default function SectorOpenInterestChart({
         <span className="font-mono text-[12px] tabular-nums text-zinc-500">
           Total OI{" "}
           <span className="font-semibold text-zinc-100">
-            {rows.length > 0 ? fmtUsd(totalOi) : "—"}
+            {isLoading ? <MatrixLoader className="!h-3.5 !w-3.5 align-[-2px]" /> : fmtUsd(totalOi)}
           </span>
         </span>
         {rows.length > 0 && <SyncIndicator label="live sync" />}
@@ -197,38 +199,41 @@ export default function SectorOpenInterestChart({
                   {s.label}
                 </span>
                 <span className="ml-auto shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
-                  {s.markets} markets
+                  {isLoading ? "" : `${s.markets} markets`}
                 </span>
               </span>
-              <span className="mt-1.5 flex min-w-0 items-baseline gap-2">
-                <span className="font-mono text-xl font-bold tabular-nums text-zinc-50">
-                  {rows.length === 0
-                    ? "—"
-                    : mode === "pct"
-                      ? `${s.sharePct.toFixed(1)}%`
-                      : fmtUsd(s.oiUsd)}
-                </span>
-                <span className="truncate font-mono text-[11px] tabular-nums text-zinc-500">
-                  {rows.length === 0
-                    ? "loading"
-                    : mode === "pct"
-                      ? `${fmtUsd(s.oiUsd)} OI`
-                      : `${s.sharePct.toFixed(1)}% share`}
-                  {rows.length > 0 && ` · Vol ${fmtUsd(s.volumeUsd)}`}
-                </span>
-              </span>
-              <span className="mt-2 flex min-w-0 items-center gap-2">
-                {s.top ? (
-                  <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-zinc-500/10 px-2 py-0.5 font-mono text-[10px] tabular-nums text-zinc-300 ring-1 ring-zinc-500/25">
-                    <CoinIcon coin={s.top.coin} size={14} /> Top: {s.top.displayName} · {fmtUsd(s.top.oiUsd)}
+              <AnimatePresence mode="wait" initial={false}>
+              {isLoading ? (
+                <motion.span key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+                  className="mt-1.5 flex min-h-[62px] items-center justify-center gap-3" role="status" aria-label={`Loading ${s.label}`}>
+                  <MatrixLoader />
+                  <span className="flex flex-col gap-1.5" aria-hidden="true">
+                    <span className="h-4 w-20 animate-pulse rounded bg-zinc-500/20" />
+                    <span className="h-3 w-28 animate-pulse rounded bg-zinc-500/15" />
                   </span>
-                ) : (
-                  <span className="font-mono text-[10px] text-zinc-600">Top: —</span>
-                )}
-                <span className="ml-auto hidden truncate text-[10px] text-zinc-600 lg:inline">
-                  {s.sub}
-                </span>
-              </span>
+                </motion.span>
+              ) : (
+                <motion.span key="loaded" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }} className="block min-h-[62px]">
+                  <span className="mt-1.5 flex min-w-0 items-baseline gap-2">
+                    <span className="font-mono text-xl font-bold tabular-nums text-zinc-50">
+                      {mode === "pct" ? `${s.sharePct.toFixed(1)}%` : fmtUsd(s.oiUsd)}
+                    </span>
+                    <span className="truncate font-mono text-[11px] tabular-nums text-zinc-500">
+                      {mode === "pct" ? `${fmtUsd(s.oiUsd)} OI` : `${s.sharePct.toFixed(1)}% share`}
+                      {` · Vol ${fmtUsd(s.volumeUsd)}`}
+                    </span>
+                  </span>
+                  <span className="mt-2 flex min-w-0 items-center gap-2">
+                    {s.top && (
+                      <span className="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-zinc-500/10 px-2 py-0.5 font-mono text-[10px] tabular-nums text-zinc-300 ring-1 ring-zinc-500/25">
+                        <CoinIcon coin={s.top.coin} size={14} /> Top: {s.top.displayName} · {fmtUsd(s.top.oiUsd)}
+                      </span>
+                    )}
+                    <span className="ml-auto hidden truncate text-[10px] text-zinc-600 lg:inline">{s.sub}</span>
+                  </span>
+                </motion.span>
+              )}
+              </AnimatePresence>
             </button>
           );
         })}
@@ -253,6 +258,11 @@ export default function SectorOpenInterestChart({
           </span>
         </div>
         {/* Vertical column chart — tall columns on a baseline, click to filter/open */}
+        {isLoading ? (
+          <div className="mt-4 flex min-h-[220px] items-center justify-center" role="status" aria-label="Loading sector chart">
+            <BrandLoader compact />
+          </div>
+        ) : (
         <div className={`relative min-w-0 ${view !== "all" && topAssets.length > 6 ? "mt-6" : "mt-4"}`}>
           {view !== "all" && topAssets.length > 6 && (
             <span className="pointer-events-none absolute -top-4 right-0 z-10 font-mono text-[9px] font-bold uppercase tracking-wider text-zinc-500">
@@ -306,10 +316,10 @@ export default function SectorOpenInterestChart({
                 >
                   <span className="flex h-9 min-w-0 -translate-y-1 flex-col items-center justify-end pb-1 font-mono tabular-nums leading-tight">
                     <span className="max-w-full truncate text-[11px] font-extrabold tracking-tight text-zinc-50 sm:text-xs">
-                      {rows.length === 0 ? "—" : mode === "usd" ? fmtUsd(bar.oi) : `${bar.share.toFixed(1)}%`}
+                      {mode === "usd" ? fmtUsd(bar.oi) : `${bar.share.toFixed(1)}%`}
                     </span>
                     <span className="max-w-full truncate text-[9px] font-bold text-zinc-400 sm:text-[10px]">
-                      {rows.length === 0 ? "" : mode === "usd" ? `${bar.share.toFixed(1)}%` : fmtUsd(bar.oi)}
+                      {mode === "usd" ? `${bar.share.toFixed(1)}%` : fmtUsd(bar.oi)}
                     </span>
                   </span>
                   <span className="flex h-40 w-full items-end justify-center border-b-2 border-zinc-500/40 sm:h-48">
@@ -339,7 +349,6 @@ export default function SectorOpenInterestChart({
               );
             })}
           </div>
-          {rows.length === 0 && <BrandLoader compact />}
           {(() => {
             const bars = view === "all"
               ? stats.map((x) => ({ id: x.key as string, label: x.label, coin: null as string | null, oi: x.oiUsd, share: x.sharePct, volume: x.volumeUsd, markets: x.markets as number | null, topLabel: x.top ? `${x.top.displayName} · ${fmtUsd(x.top.oiUsd)}` : null, price: null as number | null, change24h: null as number | null, color: x.color, sector: x.key as SectorKey | null }))
@@ -400,6 +409,7 @@ export default function SectorOpenInterestChart({
             );
           })()}
         </div>
+        )}
       </div>
     </section>
   );

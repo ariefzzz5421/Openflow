@@ -16,6 +16,7 @@ import SectorOpenInterestChart, {
   type SectorKey,
 } from "@/components/SectorOpenInterestChart";
 import AssetSearch from "@/components/AssetSearch";
+import { setGlobalFetching } from "@/lib/progress";
 
 function Logo() {
   return (
@@ -52,6 +53,11 @@ export default function HomePage() {
   const [view, setView] = useState<HomeView>("markets");
   const [mobileNav, setMobileNav] = useState(false);
   const watchlist = useWatchlist();
+  /* Top hairline progress follows homepage sector/OI fetching. */
+  useEffect(() => {
+    setGlobalFetching(screener.isFetching);
+    return () => setGlobalFetching(false);
+  }, [screener.isFetching]);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchRef = useRef<HTMLInputElement | null>(null);
 
@@ -143,6 +149,7 @@ export default function HomePage() {
 
       <SectorOpenInterestChart
         rows={screener.rows}
+        isLoading={screener.isLoading}
         activeSector={sector}
         onSelectSector={setSector}
         onSelectCoin={goAsset}

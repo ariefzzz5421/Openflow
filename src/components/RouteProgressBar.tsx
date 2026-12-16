@@ -1,15 +1,18 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { getGlobalFetching, subscribeGlobalFetching } from "@/lib/progress";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 export default function RouteProgressBar() {
   const pathname = usePathname();
-  const [active, setActive] = useState(false);
+  const [routeActive, setRouteActive] = useState(false);
+  const fetching = useSyncExternalStore(subscribeGlobalFetching, getGlobalFetching, () => false);
+  const active = routeActive || fetching;
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    setActive(true);
-    const t = setTimeout(() => setActive(false), 420);
+    setRouteActive(true);
+    const t = setTimeout(() => setRouteActive(false), 420);
     return () => clearTimeout(t);
   }, [pathname]);
   return (

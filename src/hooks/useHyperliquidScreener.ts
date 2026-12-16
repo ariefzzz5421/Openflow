@@ -40,6 +40,8 @@ export interface ScreenerState {
   totalOiUsd: number;
   totalVolumeUsd: number;
   oiSeries: (coin: string) => { time: number; value: number }[];
+  isLoading: boolean;
+  isFetching: boolean;
 }
 
 function loadHistory(): HistoryMap {
@@ -93,10 +95,12 @@ export function useHyperliquidScreener(): ScreenerState {
   const [totals, setTotals] = useState({ oi: 0, vol: 0 });
   const historyRef = useRef<HistoryMap>({});
   const inFlightRef = useRef(false);
+  const [isFetching, setIsFetching] = useState(true);
 
   const poll = useCallback(async () => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
+    setIsFetching(true);
     try {
       /* Main crypto dex + HIP-3 dexes (TradFi / commodities / pre-IPO).
          A failing dex never blocks the others. */
@@ -146,6 +150,7 @@ export function useHyperliquidScreener(): ScreenerState {
       setStatus((prev) => (prev === "live" ? "error" : prev));
     } finally {
       inFlightRef.current = false;
+      setIsFetching(false);
     }
   }, []);
 
@@ -171,5 +176,7 @@ export function useHyperliquidScreener(): ScreenerState {
     totalOiUsd: totals.oi,
     totalVolumeUsd: totals.vol,
     oiSeries,
+    isLoading: rows.length === 0 && status === "connecting",
+    isFetching,
   };
 }
