@@ -1,4 +1,5 @@
 "use client";
+import BrandLoader from "@/components/BrandLoader";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -260,7 +261,7 @@ export default function LeaderboardPage() {
               {rows === null && !error && (
                 <tr>
                   <td colSpan={6} className="px-3 py-6 text-center font-mono text-[12px] tabular-nums text-zinc-500">
-                    Loading leaderboard…
+                    <BrandLoader compact />
                   </td>
                 </tr>
               )}

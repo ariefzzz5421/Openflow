@@ -1,4 +1,5 @@
 "use client";
+import BrandLoader, { SyncIndicator } from "./BrandLoader";
 
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
@@ -139,6 +140,7 @@ export default function SectorOpenInterestChart({
             {rows.length > 0 ? fmtUsd(totalOi) : "—"}
           </span>
         </span>
+        {rows.length > 0 && <SyncIndicator label="live sync" />}
         <div
           className="ml-auto flex shrink-0 rounded-full border border-zinc-500/25 bg-zinc-500/10 p-0.5"
           role="group"
@@ -312,11 +314,14 @@ export default function SectorOpenInterestChart({
                   </span>
                   <span className="flex h-40 w-full items-end justify-center border-b-2 border-zinc-500/40 sm:h-48">
                     <motion.span
-                      initial={false}
-                      animate={{ height: `${heightPct}%` }}
-                      transition={{ type: "spring", stiffness: 120, damping: 22, delay: i * 0.06 }}
+                      key={`${view}-${bar.id}`}
+                      initial={{ scaleY: 0.15, opacity: 0 }}
+                      animate={{ scaleY: 1, opacity: 1 }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1], delay: i * 0.03 }}
                       className={`block w-full max-w-16 rounded-t-md transition-[filter,opacity] group-hover:brightness-125 ${selected ? "brightness-125" : selectedBar ? "opacity-45" : ""}`}
                       style={{
+                        height: `${heightPct}%`,
+                        transformOrigin: "bottom",
                         background: `linear-gradient(to top, ${bar.color}55, ${bar.color})`,
                         boxShadow: selected
                           ? `0 0 26px ${bar.color}88, inset 0 1px 0 rgba(255,255,255,0.5)`
@@ -334,7 +339,7 @@ export default function SectorOpenInterestChart({
               );
             })}
           </div>
-          {rows.length === 0 && <p className="mt-2 text-center font-mono text-[11px] text-zinc-600">Loading sector data…</p>}
+          {rows.length === 0 && <BrandLoader compact />}
           {(() => {
             const bars = view === "all"
               ? stats.map((x) => ({ id: x.key as string, label: x.label, coin: null as string | null, oi: x.oiUsd, share: x.sharePct, volume: x.volumeUsd, markets: x.markets as number | null, topLabel: x.top ? `${x.top.displayName} · ${fmtUsd(x.top.oiUsd)}` : null, price: null as number | null, change24h: null as number | null, color: x.color, sector: x.key as SectorKey | null }))

@@ -1,4 +1,5 @@
 "use client";
+import BrandLoader from "./BrandLoader";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -100,7 +101,7 @@ export default function NewsFeed({
       </p>
     );
   if (items === null)
-    return <p className="py-4 font-mono text-[12px] tabular-nums text-zinc-500">Loading news…</p>;
+    return <BrandLoader compact />;
   if (items.length === 0)
     return <p className="py-4 font-mono text-[12px] text-zinc-500">{emptyText}</p>;
   return (

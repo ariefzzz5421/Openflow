@@ -1,4 +1,5 @@
 "use client";
+import BrandLoader from "./BrandLoader";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -238,9 +239,7 @@ export default function FightingOrderbook({
         <div className="my-2 border-t border-dashed border-[var(--of-border)]" aria-hidden="true" />
         {rows(bids)}
         {asks.length === 0 && bids.length === 0 && (
-          <p className="py-3 text-center font-sans text-xs text-zinc-600">
-            Loading book…
-          </p>
+          <BrandLoader compact />
         )}
       </div>
     </section>

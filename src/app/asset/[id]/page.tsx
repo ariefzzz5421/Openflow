@@ -1,4 +1,5 @@
 "use client";
+import BrandLoader from "@/components/BrandLoader";
 
 import { use, useMemo } from "react";
 import Link from "next/link";
@@ -83,9 +84,7 @@ export default function AssetPage({
           </div>
         ) : screener.rows.length === 0 ? (
           <div className="rounded-2xl border border-[var(--of-border)] bg-[var(--of-surface)] px-4 py-10 text-center">
-            <p className="font-mono text-[13px] tabular-nums text-zinc-500">
-              Loading {coin} market data…
-            </p>
+            <BrandLoader compact />
           </div>
         ) : (
           <div className="rounded-2xl border border-[var(--of-border)] bg-[var(--of-surface)] px-4 py-10 text-center">
